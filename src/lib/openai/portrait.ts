@@ -18,29 +18,22 @@ export async function generatePersonaPortrait(
     const prompt = buildPortraitPrompt(persona);
 
     const response = await openai.images.generate({
-      model: "dall-e-3",
+      model: "gpt-image-1-mini",
       prompt,
-      n: 1,
       size: "1024x1024",
-      quality: "standard",
+      quality: "low",
+      output_format: "png",
     });
 
-    const imageUrl = response.data?.[0]?.url;
-    if (!imageUrl) {
-      console.warn("DALL-E returned no image URL");
+    const b64 = response.data?.[0]?.b64_json;
+    if (!b64) {
+      console.warn("Portrait generation returned no image data");
       return null;
     }
 
-    // Download the image before the temporary URL expires
-    const imageResponse = await fetch(imageUrl);
-    if (!imageResponse.ok) {
-      console.warn("Failed to download DALL-E image:", imageResponse.status);
-      return null;
-    }
-
-    const arrayBuffer = await imageResponse.arrayBuffer();
+    const imageBytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     return {
-      imageBytes: new Uint8Array(arrayBuffer),
+      imageBytes,
       mimeType: "image/png",
     };
   } catch (error) {
