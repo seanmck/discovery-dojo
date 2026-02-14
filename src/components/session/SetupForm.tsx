@@ -1,0 +1,182 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Loader2, Smile, User, Shield } from "lucide-react";
+import type { Difficulty, Mode } from "@/types/session";
+
+const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; description: string }[] = [
+  {
+    value: "FRIENDLY",
+    label: "Friendly",
+    icon: <Smile className="h-5 w-5" />,
+    description: "Open, talkative persona. Great for beginners.",
+  },
+  {
+    value: "REALISTIC",
+    label: "Realistic",
+    icon: <User className="h-5 w-5" />,
+    description: "Typical interviewee. Vague questions get vague answers.",
+  },
+  {
+    value: "TOUGH",
+    label: "Tough",
+    icon: <Shield className="h-5 w-5" />,
+    description: "Busy, impatient. Only opens up to skilled questioning.",
+  },
+];
+
+const modes: { value: Mode; label: string; description: string }[] = [
+  { value: "TEXT", label: "Text Chat", description: "Type your questions" },
+  { value: "AUDIO", label: "Voice", description: "Speak your questions" },
+];
+
+export function SetupForm() {
+  const router = useRouter();
+  const [contextSeed, setContextSeed] = useState("");
+  const [difficulty, setDifficulty] = useState<Difficulty>("REALISTIC");
+  const [mode, setMode] = useState<Mode>("TEXT");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (contextSeed.trim().length < 10) {
+      setError("Please provide more context (at least 10 characters)");
+      return;
+    }
+
+    setError("");
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contextSeed, difficulty, mode }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to create session");
+      }
+
+      const data = await res.json();
+      router.push(`/session/${data.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <Card className="mx-auto max-w-2xl">
+        <CardHeader>
+          <CardTitle>New Interview Session</CardTitle>
+          <CardDescription>
+            Set up your practice discovery interview. Describe the product or
+            problem space you want to explore.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {/* Context Seed */}
+          <div className="space-y-2">
+            <Label htmlFor="context">Context Seed</Label>
+            <Textarea
+              id="context"
+              placeholder="e.g., We're building a tool to help remote teams run async standups. I want to explore how engineering managers currently handle team updates..."
+              value={contextSeed}
+              onChange={(e) => setContextSeed(e.target.value)}
+              rows={4}
+              className="resize-none"
+            />
+            <p className="text-xs text-muted-foreground">
+              Describe the product/problem space. The AI will generate a
+              realistic customer persona based on this context.
+            </p>
+          </div>
+
+          {/* Difficulty */}
+          <div className="space-y-3">
+            <Label>Difficulty</Label>
+            <div className="grid grid-cols-3 gap-3">
+              {difficulties.map((d) => (
+                <button
+                  key={d.value}
+                  type="button"
+                  onClick={() => setDifficulty(d.value)}
+                  className={`flex flex-col items-center gap-2 rounded-lg border-2 p-4 text-center transition-colors ${
+                    difficulty === d.value
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-primary/50"
+                  }`}
+                >
+                  {d.icon}
+                  <span className="text-sm font-medium">{d.label}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {d.description}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Mode */}
+          <div className="space-y-3">
+            <Label>Mode</Label>
+            <div className="grid grid-cols-2 gap-3">
+              {modes.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  onClick={() => setMode(m.value)}
+                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-colors ${
+                    mode === m.value
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-primary/50"
+                  }`}
+                >
+                  <span className="text-sm font-medium">{m.label}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {m.description}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter>
+          <Button type="submit" className="w-full" disabled={loading}>
+            {loading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Generating persona...
+              </>
+            ) : (
+              "Start Interview"
+            )}
+          </Button>
+        </CardFooter>
+      </Card>
+    </form>
+  );
+}

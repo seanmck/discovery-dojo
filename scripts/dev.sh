@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+# ── colours ──────────────────────────────────────────
+green()  { printf '\033[0;32m%s\033[0m\n' "$*"; }
+yellow() { printf '\033[0;33m%s\033[0m\n' "$*"; }
+red()    { printf '\033[0;31m%s\033[0m\n' "$*"; }
+
+# ── preflight ────────────────────────────────────────
+if ! command -v docker &>/dev/null; then
+  red "Docker is required but not found. Install it first."
+  exit 1
+fi
+
+if [ ! -f .env ]; then
+  yellow "No .env file found — copying from .env.example"
+  cp .env.example .env
+fi
+
+# ── dependencies ─────────────────────────────────────
+if [ ! -d node_modules ]; then
+  green "Installing dependencies..."
+  npm install
+fi
+
+# ── database ─────────────────────────────────────────
+green "Starting PostgreSQL..."
+docker compose up -d --wait 2>/dev/null || docker compose up -d
+
+# Wait for Postgres to accept connections
+for i in $(seq 1 15); do
+  if docker compose exec -T postgres pg_isready -U dojo &>/dev/null; then
+    break
+  fi
+  if [ "$i" -eq 15 ]; then
+    red "Postgres failed to become ready"
+    exit 1
+  fi
+  sleep 1
+done
+
+# ── prisma ───────────────────────────────────────────
+green "Running migrations..."
+npx prisma migrate dev --skip-generate 2>/dev/null || true
+npx prisma generate
+
+# ── warnings ─────────────────────────────────────────
+if ! grep -q 'ANTHROPIC_API_KEY=.\+' .env 2>/dev/null; then
+  yellow "⚠  ANTHROPIC_API_KEY is not set in .env — Claude API calls will fail"
+fi
+
+# ── start ────────────────────────────────────────────
+green "Starting dev server on http://localhost:3000"
+exec npm run dev

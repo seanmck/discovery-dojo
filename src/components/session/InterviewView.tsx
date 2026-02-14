@@ -1,0 +1,147 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { useInterview } from "@/hooks/useInterview";
+import { useAudioRecorder } from "@/hooks/useAudioRecorder";
+import { useSpeechToText } from "@/hooks/useSpeechToText";
+import { TranscriptPanel } from "./TranscriptPanel";
+import { InterviewControls } from "./InterviewControls";
+import { Timer } from "./Timer";
+import { AudioVisualizer } from "./AudioVisualizer";
+import { AvatarView } from "./AvatarView";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Loader2 } from "lucide-react";
+import { getTTSProvider } from "@/lib/providers/tts";
+import type { Mode } from "@/types/session";
+
+interface InterviewViewProps {
+  sessionId: string;
+  difficulty: string;
+  contextSeed: string;
+  startedAt: string;
+  mode: Mode;
+  personaImageUrl: string | null;
+  personaName: string;
+}
+
+export function InterviewView({
+  sessionId,
+  difficulty,
+  contextSeed,
+  startedAt,
+  mode,
+  personaImageUrl,
+  personaName,
+}: InterviewViewProps) {
+  const { messages, isLoading, error, sendMessage, endSession, isEnding } =
+    useInterview({ sessionId });
+  const { isRecording, analyserNode, startRecording, stopRecording } =
+    useAudioRecorder();
+  const { isListening, startListening, stopListening, transcript } =
+    useSpeechToText();
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const isAudioMode = mode === "AUDIO" || mode === "VIDEO";
+
+  // When STT produces a transcript, send it as a message
+  useEffect(() => {
+    if (transcript) {
+      stopRecording();
+      sendMessage(transcript);
+    }
+  }, [transcript, sendMessage, stopRecording]);
+
+  // Speak the latest assistant message via TTS
+  useEffect(() => {
+    if (!isAudioMode || messages.length === 0) return;
+    const lastMsg = messages[messages.length - 1];
+    if (lastMsg.role !== "ASSISTANT") return;
+
+    const tts = getTTSProvider();
+    if (!tts.isSupported()) return;
+
+    setIsSpeaking(true);
+    tts.speak(lastMsg.content).then(() => setIsSpeaking(false));
+  }, [messages, isAudioMode]);
+
+  const handleMicToggle = useCallback(async () => {
+    if (isListening || isRecording) {
+      stopListening();
+      stopRecording();
+    } else {
+      await startRecording();
+      await startListening();
+    }
+  }, [
+    isListening,
+    isRecording,
+    startListening,
+    stopListening,
+    startRecording,
+    stopRecording,
+  ]);
+
+  return (
+    <div className="relative flex h-[calc(100vh-4rem)] flex-col">
+      {/* Header bar */}
+      <div className="flex items-center justify-between border-b px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Badge variant="outline">{difficulty}</Badge>
+          <Badge variant="secondary">{mode}</Badge>
+          <span className="text-sm text-muted-foreground line-clamp-1 max-w-md">
+            {contextSeed}
+          </span>
+        </div>
+        <Timer startedAt={startedAt} />
+      </div>
+
+      {/* Error display */}
+      {error && (
+        <div className="px-4 pt-2">
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        </div>
+      )}
+
+      {/* Avatar + Audio visualizer for voice modes */}
+      {isAudioMode && (
+        <div className="flex items-center justify-center gap-6 border-b px-4 py-4">
+          <AvatarView isSpeaking={isSpeaking} imageUrl={personaImageUrl} name={personaName} />
+          <AudioVisualizer
+            analyserNode={analyserNode}
+            isActive={isRecording}
+          />
+        </div>
+      )}
+
+      {/* Scoring overlay */}
+      {isEnding && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm">
+          <Loader2 className="h-10 w-10 animate-spin text-primary mb-4" />
+          <p className="text-lg font-medium">Analyzing your interview...</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Scoring across 6 dimensions — this may take a moment
+          </p>
+        </div>
+      )}
+
+      {/* Transcript area */}
+      <div className="flex-1 overflow-hidden">
+        <TranscriptPanel messages={messages} isLoading={isLoading} personaImageUrl={personaImageUrl} personaName={personaName} />
+      </div>
+
+      {/* Controls */}
+      <InterviewControls
+        onSendMessage={sendMessage}
+        onEndSession={endSession}
+        isLoading={isLoading}
+        isEnding={isEnding}
+        isAudioMode={isAudioMode}
+        isRecording={isRecording || isListening}
+        onMicToggle={handleMicToggle}
+      />
+    </div>
+  );
+}

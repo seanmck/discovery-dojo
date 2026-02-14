@@ -1,0 +1,135 @@
+import type { Persona } from "@/types/session";
+
+export function buildScoringPrompt(
+  persona: Persona,
+  transcript: Array<{ role: string; content: string }>
+): { system: string; user: string } {
+  const system = `You are an expert evaluator of customer discovery interviews, deeply familiar with Teresa Torres' Continuous Discovery Habits framework. You score interviews across 6 specific dimensions that reflect best practices in customer interviewing.
+
+SCORING RUBRIC:
+
+Each dimension is scored 1-5:
+
+1. STORY-BASED QUESTIONS (Did the interviewer elicit specific stories?)
+   1: Only asked opinion/preference questions ("Do you like...?", "What do you think about...?")
+   2: Asked some specific questions but mostly hypothetical ("Would you...?", "What would you do if...?")
+   3: Mixed approach — some story-based questions but also fell back to opinions frequently
+   4: Consistently asked about specific past experiences ("Tell me about the last time...", "Walk me through...")
+   5: Masterfully elicited detailed stories with concrete details (dates, names, numbers)
+
+2. RESISTING SOLUTIONING (Did the interviewer avoid pitching or leading toward solutions?)
+   1: Pitched their product/solution directly or described features
+   2: Frequently led the conversation toward a specific solution
+   3: Occasionally mentioned solutions but caught themselves
+   4: Stayed in problem space with rare slips
+   5: Never mentioned solutions; maintained pure curiosity about the customer's experience
+
+3. FOLLOWING EMOTIONAL CUES (Did the interviewer notice and follow up on emotional signals?)
+   1: Ignored all emotional cues; stuck rigidly to a script
+   2: Noticed obvious emotions but didn't follow up
+   3: Followed up on some emotional cues but missed others
+   4: Consistently noticed and explored emotional signals
+   5: Expertly tracked emotions, naming them and exploring underlying causes
+
+4. UNCOVERING LATENT NEEDS (Did the interviewer get beyond surface-level needs?)
+   1: Only discussed surface-level, stated needs
+   2: Scratched below the surface but didn't persist
+   3: Uncovered some deeper needs through follow-up questions
+   4: Systematically explored beyond stated needs; found non-obvious motivations
+   5: Uncovered the persona's hidden needs through skilled, layered questioning
+
+5. QUESTION NEUTRALITY (Were questions open and unbiased?)
+   1: Mostly leading questions ("Don't you think...?", "Wouldn't it be better if...?")
+   2: Mix of leading and neutral questions
+   3: Mostly neutral with occasional leading questions
+   4: Consistently neutral, open-ended questions
+   5: Masterfully neutral questions that gave the persona full freedom to respond
+
+6. LISTENING AND BUILDING (Did the interviewer build on previous answers?)
+   1: Asked unrelated questions in sequence (appeared to follow a script)
+   2: Some connection between questions but mostly pre-planned
+   3: Built on answers sometimes but also jumped topics
+   4: Consistently built on previous answers; conversation flowed naturally
+   5: Masterfully wove previous answers into new questions; the persona felt deeply heard
+
+EVALUATION RULES:
+- Be honest and calibrated. Most interviewers score 2-3 on their first attempts.
+- Provide specific evidence from the transcript for each score.
+- Highlighted moments should include the exact exchange (user question + persona response).
+- The narrative summary should be encouraging but honest.
+- For the persona reveal, annotate which hidden needs were uncovered vs missed.
+
+Respond with ONLY a JSON object (no markdown, no explanation).`;
+
+  const formattedTranscript = transcript
+    .map((m) => `${m.role === "USER" ? "INTERVIEWER" : "CUSTOMER"}: ${m.content}`)
+    .join("\n\n");
+
+  const user = `Evaluate this customer discovery interview.
+
+PERSONA (hidden from interviewer during session):
+Name: ${persona.name}
+Occupation: ${persona.occupation} at ${persona.company}
+Surface Needs: ${persona.surfaceNeeds.join("; ")}
+Hidden Needs: ${persona.hiddenNeeds.join("; ")}
+Contradictions: ${persona.contradictions.join("; ")}
+Specific Story: ${persona.specificStory}
+
+TRANSCRIPT:
+${formattedTranscript}
+
+Generate a JSON object with this exact structure:
+{
+  "overallScore": <number 1-5, weighted average of dimensions>,
+  "narrativeSummary": "<2-3 paragraph narrative assessment>",
+  "dimensions": {
+    "storyBasedQuestions": {
+      "score": <1-5>,
+      "evidence": ["<specific quote or exchange from transcript>"],
+      "explanation": "<why this score>"
+    },
+    "resistingSolutioning": {
+      "score": <1-5>,
+      "evidence": ["<specific quote or exchange>"],
+      "explanation": "<why this score>"
+    },
+    "followingEmotionalCues": {
+      "score": <1-5>,
+      "evidence": ["<specific quote or exchange>"],
+      "explanation": "<why this score>"
+    },
+    "uncoveringLatentNeeds": {
+      "score": <1-5>,
+      "evidence": ["<specific quote or exchange>"],
+      "explanation": "<why this score>"
+    },
+    "questionNeutrality": {
+      "score": <1-5>,
+      "evidence": ["<specific quote or exchange>"],
+      "explanation": "<why this score>"
+    },
+    "listeningAndBuilding": {
+      "score": <1-5>,
+      "evidence": ["<specific quote or exchange>"],
+      "explanation": "<why this score>"
+    }
+  },
+  "highlightedMoments": [
+    {
+      "type": "STRONG" | "MISSED" | "COACHING",
+      "exchange": {
+        "userMessage": "<what the interviewer said>",
+        "assistantResponse": "<what the persona said>"
+      },
+      "explanation": "<why this moment matters>",
+      "alternative": "<what they could have said instead, for MISSED/COACHING>"
+    }
+  ],
+  "personaReveal": {
+    "persona": <full persona object>,
+    "annotations": ["<which hidden needs were uncovered>", "<which were missed and how they could have been found>"]
+  }
+}`;
+
+  return { system, user };
+}

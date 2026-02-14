@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  accounts      Account[]
+  sessions      AuthSession[]
+  interviewSessions InterviewSession[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model AuthSession {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model InterviewSession {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+  contextSeed String     @db.Text
+  difficulty  String     // FRIENDLY | REALISTIC | TOUGH
+  mode        String     // TEXT | AUDIO | VIDEO
+  status      String     @default("SETUP") // SETUP | ACTIVE | COMPLETED
+  persona        Json       // Full generated persona (hidden until debrief)
+  personaImage     Bytes?    // Portrait image bytes from DALL-E
+  personaImageType String?   // MIME type (e.g., "image/png")
+  messages    Message[]
+  scorecard   Scorecard?
+  startedAt   DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Message {
+  id        String           @id @default(cuid())
+  sessionId String
+  session   InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      String           // USER | ASSISTANT
+  content   String           @db.Text
+  timestamp DateTime         @default(now())
+}
+
+model Scorecard {
+  id                     String           @id @default(cuid())
+  sessionId              String           @unique
+  session                InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  overallScore           Float
+  narrativeSummary       String           @db.Text
+  storyBasedQuestions    Float
+  resistingSolutioning   Float
+  followingEmotionalCues Float
+  uncoveringLatentNeeds  Float
+  questionNeutrality     Float
+  listeningAndBuilding   Float
+  dimensionEvidence      Json   // { dimension: { score, evidence, explanation } }
+  highlightedMoments     Json   // [{ type, exchange, explanation, alternative }]
+  personaReveal          Json   // Full persona with annotations
+  createdAt              DateTime @default(now())
+}
