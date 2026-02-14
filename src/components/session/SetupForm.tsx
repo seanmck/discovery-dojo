@@ -41,6 +41,7 @@ const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; d
 const modes: { value: Mode; label: string; description: string }[] = [
   { value: "TEXT", label: "Text Chat", description: "Type your questions" },
   { value: "AUDIO", label: "Voice", description: "Speak your questions" },
+  { value: "VIDEO", label: "Video Avatar", description: "Live video conversation" },
 ];
 
 export function SetupForm() {
@@ -143,7 +144,7 @@ export function SetupForm() {
           {/* Mode */}
           <div className="space-y-3">
             <Label>Mode</Label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               {modes.map((m) => (
                 <button
                   key={m.value}
