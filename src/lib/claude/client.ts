@@ -24,9 +24,13 @@ export async function generateStructuredResponse<T>(
   const text =
     response.content[0].type === "text" ? response.content[0].text : "";
 
-  // Extract JSON from response (handle markdown code blocks)
-  const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/) || [null, text];
-  const jsonStr = jsonMatch[1]?.trim() || text.trim();
+  // Extract JSON object from response, stripping any markdown/prose wrapping
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error(`No JSON object found in response: ${text.slice(0, 200)}`);
+  }
+  const jsonStr = text.slice(start, end + 1);
 
   return JSON.parse(jsonStr) as T;
 }
