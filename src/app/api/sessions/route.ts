@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { generateStructuredResponse } from "@/lib/claude/client";
 import { buildPersonaGenerationPrompt } from "@/lib/claude/persona-prompt";
+import { personaSchema } from "@/lib/claude/schemas";
 import { generatePersonaPortrait } from "@/lib/openai/portrait";
 import { z } from "zod";
 import type { Persona, Difficulty } from "@/types/session";
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
       contextSeed,
       difficulty as Difficulty
     );
-    const persona = await generateStructuredResponse<Persona>(system, user);
+    const persona = await generateStructuredResponse<Persona>(system, user, personaSchema);
 
     // Generate portrait (non-blocking on failure)
     const portrait = await generatePersonaPortrait(persona);

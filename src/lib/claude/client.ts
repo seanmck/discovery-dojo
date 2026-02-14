@@ -12,27 +12,30 @@ if (process.env.NODE_ENV !== "production") globalForClaude.claude = claude;
 
 export async function generateStructuredResponse<T>(
   systemPrompt: string,
-  userMessage: string
+  userMessage: string,
+  schema: Anthropic.Tool["input_schema"]
 ): Promise<T> {
   const response = await claude.messages.create({
     model: "claude-sonnet-4-5-20250929",
-    max_tokens: 4096,
+    max_tokens: 16384,
     system: systemPrompt,
     messages: [{ role: "user", content: userMessage }],
+    tools: [
+      {
+        name: "structured_output",
+        description: "Return the structured result",
+        input_schema: schema,
+      },
+    ],
+    tool_choice: { type: "tool", name: "structured_output" },
   });
 
-  const text =
-    response.content[0].type === "text" ? response.content[0].text : "";
-
-  // Extract JSON object from response, stripping any markdown/prose wrapping
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error(`No JSON object found in response: ${text.slice(0, 200)}`);
+  const toolBlock = response.content.find((b) => b.type === "tool_use");
+  if (!toolBlock || toolBlock.type !== "tool_use") {
+    throw new Error("No tool use block in response");
   }
-  const jsonStr = text.slice(start, end + 1);
 
-  return JSON.parse(jsonStr) as T;
+  return toolBlock.input as T;
 }
 
 export async function generateConversationResponse(

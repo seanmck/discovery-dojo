@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { generateStructuredResponse } from "@/lib/claude/client";
 import { buildScoringPrompt } from "@/lib/claude/scoring-prompt";
+import { scorecardSchema } from "@/lib/claude/schemas";
 import type { Persona } from "@/types/session";
 import type { ScorecardData } from "@/types/scoring";
 
@@ -51,7 +52,7 @@ export async function POST(
     const { system, user } = buildScoringPrompt(persona, transcript);
     const scoringResult = await generateStructuredResponse<
       Omit<ScorecardData, "id">
-    >(system, user);
+    >(system, user, scorecardSchema);
 
     // Save scorecard
     const scorecard = await prisma.scorecard.create({
