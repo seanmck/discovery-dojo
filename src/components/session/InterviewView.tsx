@@ -50,7 +50,7 @@ export function InterviewView({
   const isAudioMode = mode === "AUDIO" || mode === "VIDEO";
   const isVideoMode = mode === "VIDEO";
 
-  // Initialize HeyGen avatar for VIDEO mode.
+  // Initialize LiveAvatar for VIDEO mode.
   // If initialization fails the provider degrades silently — avatarReadyRef
   // stays false and we fall back to browser TTS + static image.
   useEffect(() => {
@@ -88,7 +88,7 @@ export function InterviewView({
   }, [transcript, sendMessage, stopRecording]);
 
   // Speak the latest assistant message.
-  // VIDEO mode with live avatar: send text to HeyGen (it handles voice + lip sync).
+  // VIDEO mode with live avatar: send text to LiveAvatar (it handles voice + lip sync).
   // AUDIO mode or degraded VIDEO: fall back to browser TTS.
   useEffect(() => {
     if (!isAudioMode || messages.length === 0) return;

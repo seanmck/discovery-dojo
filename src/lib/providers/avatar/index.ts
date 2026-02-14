@@ -1,10 +1,13 @@
 import type { AvatarProvider } from "../types";
 import { StubAvatarProvider } from "./stub";
-import { HeyGenAvatarProvider } from "./heygen";
+import { LiveAvatarProvider } from "./liveavatar";
 
 export function getAvatarProvider(): AvatarProvider {
-  if (process.env.NEXT_PUBLIC_AVATAR_PROVIDER === "heygen") {
-    return new HeyGenAvatarProvider();
+  const provider = process.env.NEXT_PUBLIC_AVATAR_PROVIDER;
+  console.log("[AvatarFactory] NEXT_PUBLIC_AVATAR_PROVIDER =", provider);
+
+  if (provider === "liveavatar" || provider === "heygen") {
+    return new LiveAvatarProvider();
   }
 
   return new StubAvatarProvider();
