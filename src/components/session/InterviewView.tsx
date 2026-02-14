@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useInterview } from "@/hooks/useInterview";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
@@ -13,6 +13,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
 import { getTTSProvider } from "@/lib/providers/tts";
+import { getAvatarProvider } from "@/lib/providers/avatar";
+import type { AvatarProvider } from "@/lib/providers/types";
 import type { Mode } from "@/types/session";
 
 interface InterviewViewProps {
@@ -41,8 +43,41 @@ export function InterviewView({
   const { isListening, startListening, stopListening, transcript } =
     useSpeechToText();
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [avatarStream, setAvatarStream] = useState<MediaStream | null>(null);
+  const avatarRef = useRef<AvatarProvider | null>(null);
+  const avatarReadyRef = useRef(false);
 
   const isAudioMode = mode === "AUDIO" || mode === "VIDEO";
+  const isVideoMode = mode === "VIDEO";
+
+  // Initialize HeyGen avatar for VIDEO mode.
+  // If initialization fails the provider degrades silently — avatarReadyRef
+  // stays false and we fall back to browser TTS + static image.
+  useEffect(() => {
+    if (!isVideoMode) return;
+
+    const avatar = getAvatarProvider();
+    avatarRef.current = avatar;
+
+    avatar
+      .initialize({
+        onStreamReady: (stream) => setAvatarStream(stream),
+        onSpeakingChange: setIsSpeaking,
+      })
+      .then(() => {
+        avatarReadyRef.current = avatar.isSupported();
+      })
+      .catch(() => {
+        avatarReadyRef.current = false;
+      });
+
+    return () => {
+      avatar.disconnect();
+      avatarRef.current = null;
+      avatarReadyRef.current = false;
+      setAvatarStream(null);
+    };
+  }, [isVideoMode]);
 
   // When STT produces a transcript, send it as a message
   useEffect(() => {
@@ -52,12 +87,20 @@ export function InterviewView({
     }
   }, [transcript, sendMessage, stopRecording]);
 
-  // Speak the latest assistant message via TTS
+  // Speak the latest assistant message.
+  // VIDEO mode with live avatar: send text to HeyGen (it handles voice + lip sync).
+  // AUDIO mode or degraded VIDEO: fall back to browser TTS.
   useEffect(() => {
     if (!isAudioMode || messages.length === 0) return;
     const lastMsg = messages[messages.length - 1];
     if (lastMsg.role !== "ASSISTANT") return;
 
+    if (avatarReadyRef.current && avatarRef.current) {
+      avatarRef.current.speak(lastMsg.content);
+      return;
+    }
+
+    // Fallback: browser TTS
     const tts = getTTSProvider();
     if (!tts.isSupported()) return;
 
@@ -108,7 +151,12 @@ export function InterviewView({
       {/* Avatar + Audio visualizer for voice modes */}
       {isAudioMode && (
         <div className="flex items-center justify-center gap-6 border-b px-4 py-4">
-          <AvatarView isSpeaking={isSpeaking} imageUrl={personaImageUrl} name={personaName} />
+          <AvatarView
+            isSpeaking={isSpeaking}
+            imageUrl={personaImageUrl}
+            name={personaName}
+            mediaStream={avatarStream}
+          />
           <AudioVisualizer
             analyserNode={analyserNode}
             isActive={isRecording}

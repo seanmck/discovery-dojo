@@ -10,9 +10,16 @@ export interface TextToSpeechProvider {
   isSupported(): boolean;
 }
 
+export interface AvatarConfig {
+  avatarId?: string;
+  onStreamReady?: (stream: MediaStream) => void;
+  onSpeakingChange?: (speaking: boolean) => void;
+}
+
 export interface AvatarProvider {
-  initialize(avatarId: string): Promise<void>;
-  speak(audioUrl: string): Promise<void>;
+  initialize(config: AvatarConfig): Promise<void>;
+  speak(text: string): Promise<void>;
+  stop(): void;
   disconnect(): void;
   isSupported(): boolean;
 }
