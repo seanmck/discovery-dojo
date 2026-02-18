@@ -46,7 +46,7 @@ function buildPortraitPrompt(persona: Persona): string {
   const traits = persona.personality.slice(0, 3).join(", ");
 
   return [
-    "Professional headshot portrait photo of a person.",
+    `Professional headshot portrait photo of a person named ${persona.name}.`,
     `They are ${persona.age} years old, working as a ${persona.occupation} in the ${persona.industry} industry.`,
     `Their personality is ${traits}.`,
     `Their communication style is ${persona.communicationStyle}.`,

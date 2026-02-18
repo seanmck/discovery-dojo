@@ -25,6 +25,7 @@ interface InterviewViewProps {
   mode: Mode;
   personaImageUrl: string | null;
   personaName: string;
+  personaVoiceId?: string;
 }
 
 export function InterviewView({
@@ -35,6 +36,7 @@ export function InterviewView({
   mode,
   personaImageUrl,
   personaName,
+  personaVoiceId,
 }: InterviewViewProps) {
   const { messages, isLoading, error, sendMessage, endSession, isEnding } =
     useInterview({ sessionId });
@@ -90,23 +92,34 @@ export function InterviewView({
   // Speak the latest assistant message.
   // VIDEO mode with live avatar: send text to LiveAvatar (it handles voice + lip sync).
   // AUDIO mode or degraded VIDEO: fall back to browser TTS.
+  //
+  // Depend on the last assistant message ID — not the messages array — so
+  // the effect only re-fires when a genuinely new message arrives instead
+  // of on every array-reference change (which would stop + restart audio).
+  const lastAssistantMsg = messages.findLast((m) => m.role === "ASSISTANT");
+  const lastAssistantMsgId = lastAssistantMsg?.id ?? null;
+
   useEffect(() => {
-    if (!isAudioMode || messages.length === 0) return;
-    const lastMsg = messages[messages.length - 1];
-    if (lastMsg.role !== "ASSISTANT") return;
+    if (!isAudioMode || !lastAssistantMsg) return;
 
     if (avatarReadyRef.current && avatarRef.current) {
-      avatarRef.current.speak(lastMsg.content);
+      avatarRef.current.speak(lastAssistantMsg.content);
       return;
     }
 
-    // Fallback: browser TTS
+    // Fallback: browser TTS / OpenAI TTS
     const tts = getTTSProvider();
     if (!tts.isSupported()) return;
 
     setIsSpeaking(true);
-    tts.speak(lastMsg.content).then(() => setIsSpeaking(false));
-  }, [messages, isAudioMode]);
+    tts.speak(lastAssistantMsg.content, personaVoiceId).then(() => setIsSpeaking(false));
+
+    return () => {
+      tts.stop();
+      setIsSpeaking(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastAssistantMsgId, isAudioMode]);
 
   const handleMicToggle = useCallback(async () => {
     if (isListening || isRecording) {

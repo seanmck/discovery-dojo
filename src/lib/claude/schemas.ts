@@ -15,6 +15,10 @@ export const personaSchema: Anthropic.Tool["input_schema"] = {
     contradictions: { type: "array", items: { type: "string" } },
     backgroundDetails: { type: "string" },
     communicationStyle: { type: "string" },
+    voiceId: {
+      type: "string",
+      enum: ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"],
+    },
   },
   required: [
     "name",
@@ -29,6 +33,7 @@ export const personaSchema: Anthropic.Tool["input_schema"] = {
     "contradictions",
     "backgroundDetails",
     "communicationStyle",
+    "voiceId",
   ],
 };
 

@@ -16,6 +16,7 @@ export interface Persona {
   contradictions: string[];
   backgroundDetails: string;
   communicationStyle: string;
+  voiceId: string;
 }
 
 export interface SessionMessage {

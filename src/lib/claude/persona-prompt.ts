@@ -72,7 +72,8 @@ Generate a JSON object with these exact fields:
   "specificStory": "A detailed, specific story about their recent experience (2-3 paragraphs with concrete details)",
   "contradictions": ["subtle inconsistencies in their viewpoint"],
   "backgroundDetails": "Additional context about their work environment, team, recent changes",
-  "communicationStyle": "How they talk: formal/casual, verbose/terse, emotional/analytical"
+  "communicationStyle": "How they talk: formal/casual, verbose/terse, emotional/analytical",
+  "voiceId": "One of: alloy, ash, coral, echo, fable, nova, onyx, sage, shimmer — pick the voice that best fits this persona's age, personality, and communication style"
 }`;
 
   return { system, user };

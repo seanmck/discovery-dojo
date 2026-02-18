@@ -67,7 +67,7 @@ export async function POST() {
         "X-API-KEY": apiKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ mode: "LITE", avatar_id: avatar.id }),
+      body: JSON.stringify({ mode: "FULL", avatar_id: avatar.id }),
     });
 
     if (!tokenRes.ok) {

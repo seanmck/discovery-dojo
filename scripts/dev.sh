@@ -9,6 +9,19 @@ green()  { printf '\033[0;32m%s\033[0m\n' "$*"; }
 yellow() { printf '\033[0;33m%s\033[0m\n' "$*"; }
 red()    { printf '\033[0;31m%s\033[0m\n' "$*"; }
 
+# ── node version ────────────────────────────────────
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+  . "$NVM_DIR/nvm.sh"
+  nvm use --delete-prefix 2>/dev/null || nvm use default 2>/dev/null || true
+fi
+
+NODE_MAJOR=$(node -e 'console.log(process.versions.node.split(".")[0])')
+if [ "$NODE_MAJOR" -lt 20 ]; then
+  red "Node.js >= 20 is required (found $(node --version)). Install via: nvm install 22"
+  exit 1
+fi
+
 # ── preflight ────────────────────────────────────────
 if ! command -v docker &>/dev/null; then
   red "Docker is required but not found. Install it first."
@@ -44,8 +57,7 @@ done
 
 # ── prisma ───────────────────────────────────────────
 green "Running migrations..."
-npx prisma migrate dev --skip-generate 2>/dev/null || true
-npx prisma generate
+npx prisma migrate dev
 
 # ── warnings ─────────────────────────────────────────
 if ! grep -q 'ANTHROPIC_API_KEY=.\+' .env 2>/dev/null; then

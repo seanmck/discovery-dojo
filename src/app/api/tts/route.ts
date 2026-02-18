@@ -1,0 +1,70 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { getOpenAIClient } from "@/lib/openai/client";
+
+const TTS_VOICES = ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"] as const;
+
+const requestSchema = z.object({
+  text: z.string().min(1).max(4096),
+  voice: z.enum(TTS_VOICES).optional().default("coral"),
+});
+
+export async function POST(req: NextRequest) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const openai = getOpenAIClient();
+  if (!openai) {
+    return NextResponse.json(
+      { error: "OpenAI API key not configured" },
+      { status: 503 }
+    );
+  }
+
+  const body = await req.json();
+  const parsed = requestSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid request", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const response = await openai.audio.speech.create({
+      model: "tts-1",
+      voice: parsed.data.voice,
+      input: parsed.data.text,
+      response_format: "mp3",
+    });
+
+    // Pipe the OpenAI response body through a TransformStream so
+    // NextResponse gets a standard web ReadableStream. This avoids
+    // buffering the entire MP3 into memory before sending.
+    const source = response.body as ReadableStream<Uint8Array> | null;
+    if (!source) {
+      return NextResponse.json(
+        { error: "No response body from OpenAI" },
+        { status: 502 }
+      );
+    }
+
+    const { readable, writable } = new TransformStream<Uint8Array>();
+    source.pipeTo(writable).catch(() => {});
+
+    return new NextResponse(readable, {
+      headers: {
+        "Content-Type": "audio/mpeg",
+      },
+    });
+  } catch (err) {
+    console.error("[TTS] OpenAI speech generation failed:", err);
+    return NextResponse.json(
+      { error: "Speech generation failed" },
+      { status: 502 }
+    );
+  }
+}
