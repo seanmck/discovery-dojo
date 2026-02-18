@@ -38,12 +38,11 @@ export async function POST(request: Request) {
       contextSeed,
       difficulty as Difficulty
     );
-    const persona = await generateStructuredResponse<Persona>(system, user, personaSchema);
+    const persona = await generateStructuredResponse<Persona>(system, user, personaSchema, {
+      maxTokens: 4096,
+    });
 
-    // Generate portrait (non-blocking on failure)
-    const portrait = await generatePersonaPortrait(persona);
-
-    // Create interview session
+    // Create interview session immediately (don't wait for portrait)
     const interviewSession = await prisma.interviewSession.create({
       data: {
         userId: session.user.id,
@@ -52,11 +51,24 @@ export async function POST(request: Request) {
         mode,
         status: "ACTIVE",
         persona: JSON.parse(JSON.stringify(persona)),
-        personaImage: (portrait?.imageBytes as Uint8Array<ArrayBuffer>) ?? null,
-        personaImageType: portrait?.mimeType ?? null,
         startedAt: new Date(),
       },
     });
+
+    // Generate portrait in the background — updates the row when done
+    generatePersonaPortrait(persona)
+      .then(async (portrait) => {
+        if (portrait) {
+          await prisma.interviewSession.update({
+            where: { id: interviewSession.id },
+            data: {
+              personaImage: portrait.imageBytes as Uint8Array<ArrayBuffer>,
+              personaImageType: portrait.mimeType,
+            },
+          });
+        }
+      })
+      .catch((err) => console.error("Background portrait generation failed:", err));
 
     return NextResponse.json(
       { id: interviewSession.id },

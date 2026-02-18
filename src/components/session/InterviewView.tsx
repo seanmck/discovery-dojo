@@ -34,12 +34,13 @@ export function InterviewView({
   contextSeed,
   startedAt,
   mode,
-  personaImageUrl,
+  personaImageUrl: initialPersonaImageUrl,
   personaName,
   personaVoiceId,
 }: InterviewViewProps) {
   const { messages, isLoading, error, sendMessage, endSession, isEnding } =
     useInterview({ sessionId });
+  const [personaImageUrl, setPersonaImageUrl] = useState(initialPersonaImageUrl);
   const { isRecording, analyserNode, startRecording, stopRecording } =
     useAudioRecorder();
   const { isListening, startListening, stopListening, transcript } =
@@ -48,6 +49,26 @@ export function InterviewView({
   const [avatarStream, setAvatarStream] = useState<MediaStream | null>(null);
   const avatarRef = useRef<AvatarProvider | null>(null);
   const avatarReadyRef = useRef(false);
+
+  // Poll for portrait if it wasn't ready at page load
+  useEffect(() => {
+    if (personaImageUrl) return;
+    const url = `/api/sessions/${sessionId}/persona-image`;
+    let cancelled = false;
+    const poll = async () => {
+      for (let i = 0; i < 15 && !cancelled; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        if (cancelled) break;
+        const res = await fetch(url, { method: "HEAD" });
+        if (res.ok) {
+          setPersonaImageUrl(url);
+          return;
+        }
+      }
+    };
+    poll();
+    return () => { cancelled = true; };
+  }, [personaImageUrl, sessionId]);
 
   const isAudioMode = mode === "AUDIO" || mode === "VIDEO";
   const isVideoMode = mode === "VIDEO";

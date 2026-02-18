@@ -13,11 +13,12 @@ if (process.env.NODE_ENV !== "production") globalForClaude.claude = claude;
 export async function generateStructuredResponse<T>(
   systemPrompt: string,
   userMessage: string,
-  schema: Anthropic.Tool["input_schema"]
+  schema: Anthropic.Tool["input_schema"],
+  options?: { maxTokens?: number }
 ): Promise<T> {
   const response = await claude.messages.create({
     model: "claude-sonnet-4-5-20250929",
-    max_tokens: 16384,
+    max_tokens: options?.maxTokens ?? 16384,
     system: systemPrompt,
     messages: [{ role: "user", content: userMessage }],
     tools: [

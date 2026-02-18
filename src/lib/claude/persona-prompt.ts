@@ -59,22 +59,15 @@ Difficulty: ${difficulty}
 
 Name guidance: Generate a ${genderHint} name with ${nameHint} cultural origins. Avoid common AI-default names like "Marcus Chen" or "Sarah Johnson" — be creative and specific.
 
-Generate a JSON object with these exact fields:
-{
-  "name": "Full name",
-  "age": number,
-  "occupation": "Job title",
-  "company": "Company name (fictional but realistic)",
-  "industry": "Industry",
-  "personality": ["trait1", "trait2", "trait3"],
-  "surfaceNeeds": ["what they'd say they need if asked directly"],
-  "hiddenNeeds": ["deeper motivations they may not articulate well"],
-  "specificStory": "A detailed, specific story about their recent experience (2-3 paragraphs with concrete details)",
-  "contradictions": ["subtle inconsistencies in their viewpoint"],
-  "backgroundDetails": "Additional context about their work environment, team, recent changes",
-  "communicationStyle": "How they talk: formal/casual, verbose/terse, emotional/analytical",
-  "voiceId": "One of: alloy, ash, coral, echo, fable, nova, onyx, sage, shimmer — pick the voice that best fits this persona's age, personality, and communication style"
-}`;
+Field guidance:
+- personality: 3 traits
+- surfaceNeeds: what they'd say they need if asked directly
+- hiddenNeeds: deeper motivations they may not articulate well
+- specificStory: a detailed, specific story about their recent experience (2-3 paragraphs with concrete details)
+- contradictions: subtle inconsistencies in their viewpoint
+- backgroundDetails: additional context about their work environment, team, recent changes
+- communicationStyle: how they talk — formal/casual, verbose/terse, emotional/analytical
+- voiceId: pick the voice that best fits this persona's age, personality, and communication style`;
 
   return { system, user };
 }
