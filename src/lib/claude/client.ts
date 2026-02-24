@@ -1,5 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 
+const CLAUDE_MODEL =
+  process.env.CLAUDE_MODEL ?? "claude-sonnet-4-5-20250929";
+
 const globalForClaude = globalThis as unknown as {
   claude: Anthropic | undefined;
 };
@@ -17,7 +20,7 @@ export async function generateStructuredResponse<T>(
   options?: { maxTokens?: number }
 ): Promise<T> {
   const response = await claude.messages.create({
-    model: "claude-sonnet-4-5-20250929",
+    model: CLAUDE_MODEL,
     max_tokens: options?.maxTokens ?? 16384,
     system: systemPrompt,
     messages: [{ role: "user", content: userMessage }],
@@ -44,7 +47,7 @@ export async function generateConversationResponse(
   messages: Array<{ role: "user" | "assistant"; content: string }>
 ): Promise<string> {
   const response = await claude.messages.create({
-    model: "claude-sonnet-4-5-20250929",
+    model: CLAUDE_MODEL,
     max_tokens: 1024,
     system: systemPrompt,
     messages,
