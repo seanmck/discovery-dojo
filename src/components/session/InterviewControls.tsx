@@ -12,7 +12,8 @@ interface InterviewControlsProps {
   isEnding: boolean;
   disabled?: boolean;
   isAudioMode?: boolean;
-  isRecording?: boolean;
+  isUnmuted?: boolean;
+  isSpeaking?: boolean;
   onMicToggle?: () => void;
 }
 
@@ -23,7 +24,8 @@ export function InterviewControls({
   isEnding,
   disabled,
   isAudioMode,
-  isRecording,
+  isUnmuted,
+  isSpeaking,
   onMicToggle,
 }: InterviewControlsProps) {
   const [input, setInput] = useState("");
@@ -51,16 +53,18 @@ export function InterviewControls({
           <Button
             type="button"
             size="icon"
-            variant={isRecording ? "destructive" : "secondary"}
+            variant={isUnmuted ? "destructive" : "secondary"}
             onClick={onMicToggle}
-            disabled={isLoading || isEnding}
-            title={isRecording ? "Stop recording" : "Start recording"}
-            className="shrink-0"
+            disabled={isEnding}
+            title={isUnmuted ? "Mute microphone" : "Unmute microphone"}
+            className={`shrink-0 ${
+              isUnmuted ? "ring-2 ring-destructive/30" : ""
+            } ${isUnmuted && isSpeaking ? "opacity-50" : ""}`}
           >
-            {isRecording ? (
-              <MicOff className="h-4 w-4" />
-            ) : (
+            {isUnmuted ? (
               <Mic className="h-4 w-4" />
+            ) : (
+              <MicOff className="h-4 w-4" />
             )}
           </Button>
         )}
