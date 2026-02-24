@@ -11,7 +11,7 @@ import { AudioVisualizer } from "./AudioVisualizer";
 import { AvatarView } from "./AvatarView";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Loader2 } from "lucide-react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { getTTSProvider } from "@/lib/providers/tts";
 import { getAvatarProvider } from "@/lib/providers/avatar";
 import type { AvatarProvider } from "@/lib/providers/types";
@@ -25,6 +25,8 @@ interface InterviewViewProps {
   mode: Mode;
   personaImageUrl: string | null;
   personaName: string;
+  personaOccupation: string;
+  personaCompany: string;
   personaVoiceId?: string;
 }
 
@@ -36,6 +38,8 @@ export function InterviewView({
   mode,
   personaImageUrl: initialPersonaImageUrl,
   personaName,
+  personaOccupation,
+  personaCompany,
   personaVoiceId,
 }: InterviewViewProps) {
   const { messages, isLoading, error, sendMessage, endSession, isEnding } =
@@ -164,11 +168,24 @@ export function InterviewView({
       {/* Header bar */}
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-3">
+          {!isAudioMode && (
+            <>
+              <Avatar className="h-9 w-9 border">
+                {personaImageUrl && (
+                  <AvatarImage src={personaImageUrl} alt={personaName} />
+                )}
+                <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                  {personaName.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <p className="text-sm font-medium leading-tight">{personaName}</p>
+                <p className="text-xs text-muted-foreground truncate">{personaOccupation} at {personaCompany}</p>
+              </div>
+            </>
+          )}
           <Badge variant="outline">{difficulty}</Badge>
           <Badge variant="secondary">{mode}</Badge>
-          <span className="text-sm text-muted-foreground line-clamp-1 max-w-md">
-            {contextSeed}
-          </span>
         </div>
         <Timer startedAt={startedAt} />
       </div>
@@ -189,6 +206,8 @@ export function InterviewView({
             isSpeaking={isSpeaking}
             imageUrl={personaImageUrl}
             name={personaName}
+            occupation={personaOccupation}
+            company={personaCompany}
             mediaStream={avatarStream}
           />
           <AudioVisualizer
@@ -200,8 +219,8 @@ export function InterviewView({
 
       {/* Scoring overlay */}
       {isEnding && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm">
-          <Loader2 className="h-10 w-10 animate-spin text-primary mb-4" />
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm animate-fade-in">
+          <div className="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
           <p className="text-lg font-medium">Analyzing your interview...</p>
           <p className="text-sm text-muted-foreground mt-1">
             Scoring across 6 dimensions — this may take a moment
@@ -211,7 +230,7 @@ export function InterviewView({
 
       {/* Transcript area */}
       <div className="flex-1 overflow-hidden">
-        <TranscriptPanel messages={messages} isLoading={isLoading} personaImageUrl={personaImageUrl} personaName={personaName} />
+        <TranscriptPanel messages={messages} isLoading={isLoading} personaImageUrl={personaImageUrl} personaName={personaName} onSendMessage={sendMessage} />
       </div>
 
       {/* Controls */}

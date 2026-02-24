@@ -36,35 +36,31 @@ export function PersonaReveal({ persona, annotations, imageUrl }: PersonaRevealP
     <div className="space-y-4">
       <h3 className="text-lg font-semibold">Persona Reveal</h3>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Avatar className="h-12 w-12">
+      <Card className="overflow-hidden">
+        {/* Hero header */}
+        <div className="relative bg-gradient-to-b from-primary/10 to-transparent px-6 pb-6 pt-8">
+          <div className="flex flex-col items-center text-center animate-scale-in">
+            <Avatar className="h-24 w-24 border-4 border-background shadow-lg mb-3">
               {imageUrl && (
                 <AvatarImage src={imageUrl} alt={persona.name} />
               )}
-              <AvatarFallback className="bg-primary/10 text-primary text-sm font-semibold">
+              <AvatarFallback className="bg-primary/10 text-primary text-2xl font-semibold">
                 {getInitials(persona.name)}
               </AvatarFallback>
             </Avatar>
-            <div>
-              <CardTitle>{persona.name}</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {persona.age} years old
-              </p>
+            <h2 className="text-2xl font-bold">{persona.name}</h2>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {persona.age} years old
+            </p>
+            <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
+              <Briefcase className="h-4 w-4" />
+              <span>{persona.occupation} at {persona.company}</span>
+              <Badge variant="outline">{persona.industry}</Badge>
             </div>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Basic info */}
-          <div className="flex items-center gap-2 text-sm">
-            <Briefcase className="h-4 w-4 text-muted-foreground" />
-            <span>
-              {persona.occupation} at {persona.company}
-            </span>
-            <Badge variant="outline">{persona.industry}</Badge>
-          </div>
+        </div>
 
+        <CardContent className="space-y-4 pt-4">
           {/* Personality */}
           <div>
             <p className="mb-2 text-xs font-medium text-muted-foreground uppercase">

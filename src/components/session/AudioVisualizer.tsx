@@ -30,7 +30,7 @@ export function AudioVisualizer({
 
       analyserNode.getByteFrequencyData(dataArray);
 
-      ctx.fillStyle = "hsl(0, 0%, 96%)";
+      ctx.fillStyle = "oklch(0.96 0.005 200)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       const barWidth = (canvas.width / bufferLength) * 2.5;
@@ -38,7 +38,8 @@ export function AudioVisualizer({
 
       for (let i = 0; i < bufferLength; i++) {
         const barHeight = (dataArray[i] / 255) * canvas.height;
-        ctx.fillStyle = `hsl(221, 83%, ${50 + (dataArray[i] / 255) * 20}%)`;
+        const lightness = 0.45 + (dataArray[i] / 255) * 0.2;
+        ctx.fillStyle = `oklch(${lightness} 0.14 175)`;
         ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
         x += barWidth + 1;
       }

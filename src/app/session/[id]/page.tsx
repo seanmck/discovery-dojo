@@ -56,6 +56,8 @@ export default async function SessionPage({ params }: Props) {
       mode={interviewSession.mode as Mode}
       personaImageUrl={personaImageUrl}
       personaName={persona.name}
+      personaOccupation={persona.occupation}
+      personaCompany={persona.company}
       personaVoiceId={persona.voiceId}
     />
   );
