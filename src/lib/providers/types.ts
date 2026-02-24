@@ -15,6 +15,8 @@ export interface SpeechToTextProvider {
 
 export interface TextToSpeechProvider {
   speak(text: string, voice?: string): Promise<void>;
+  /** Play audio from a base64-encoded string (e.g. server-prefetched TTS). */
+  speakFromBase64?(base64: string): Promise<void>;
   stop(): void;
   isSupported(): boolean;
 }

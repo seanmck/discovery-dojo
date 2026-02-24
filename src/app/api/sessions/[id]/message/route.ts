@@ -3,8 +3,37 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { generateConversationResponse } from "@/lib/claude/client";
 import { buildConversationSystemPrompt } from "@/lib/claude/conversation-prompt";
+import { getOpenAIClient } from "@/lib/openai/client";
 import type { Persona, Difficulty } from "@/types/session";
 import { z } from "zod";
+
+const TTS_VOICES = new Set([
+  "alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer",
+]);
+
+async function generateTtsAudio(
+  text: string,
+  voice: string | undefined,
+): Promise<string | null> {
+  try {
+    const openai = getOpenAIClient();
+    if (!openai) return null;
+
+    const resolvedVoice = voice && TTS_VOICES.has(voice) ? voice : "coral";
+    const response = await openai.audio.speech.create({
+      model: "tts-1",
+      voice: resolvedVoice as "coral",
+      input: text,
+      response_format: "mp3",
+    });
+
+    const arrayBuffer = await response.arrayBuffer();
+    return Buffer.from(arrayBuffer).toString("base64");
+  } catch (err) {
+    console.error("[TTS prefetch] failed:", err);
+    return null;
+  }
+}
 
 const messageSchema = z.object({
   content: z.string().min(1, "Message cannot be empty"),
@@ -76,14 +105,23 @@ export async function POST(
       conversationHistory
     );
 
-    // Save assistant message
-    const assistantMessage = await prisma.message.create({
-      data: {
-        sessionId: id,
-        role: "ASSISTANT",
-        content: aiResponseText,
-      },
-    });
+    // Save assistant message and pre-generate TTS audio in parallel.
+    // This eliminates the gap between transcript display and audio playback:
+    // the client receives ready-to-play audio alongside the message text.
+    const wantsTts =
+      (interviewSession.mode === "AUDIO" || interviewSession.mode === "VIDEO") &&
+      !!getOpenAIClient();
+
+    const [assistantMessage, ttsAudio] = await Promise.all([
+      prisma.message.create({
+        data: {
+          sessionId: id,
+          role: "ASSISTANT",
+          content: aiResponseText,
+        },
+      }),
+      wantsTts ? generateTtsAudio(aiResponseText, persona.voiceId) : null,
+    ]);
 
     return NextResponse.json({
       userMessage: {
@@ -98,6 +136,7 @@ export async function POST(
         content: assistantMessage.content,
         timestamp: assistantMessage.timestamp.toISOString(),
       },
+      ...(ttsAudio && { ttsAudio }),
     });
   } catch (error) {
     console.error("Message error:", error);

@@ -12,8 +12,13 @@ export class StubSTTProvider implements SpeechToTextProvider {
   private shouldBeListening = false;
   /** Temporarily suppressed for echo avoidance during TTS. */
   private isPaused = false;
-  /** Set on fatal errors (network, not-allowed) to prevent restart loops. */
+  /** Set on fatal errors (not-allowed) to prevent restart loops. */
   private hasFatalError = false;
+  /** Consecutive network errors — retry silently until threshold. */
+  private networkRetryCount = 0;
+  private retryTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+  private static readonly MAX_NETWORK_RETRIES = 3;
 
   isSupported(): boolean {
     if (typeof window === "undefined") return false;
@@ -30,12 +35,15 @@ export class StubSTTProvider implements SpeechToTextProvider {
     this.shouldBeListening = true;
     this.isPaused = false;
     this.hasFatalError = false;
+    this.networkRetryCount = 0;
+    this.clearRetryTimeout();
     this.createAndStart();
   }
 
   stopListening(): void {
     this.shouldBeListening = false;
     this.isPaused = false;
+    this.clearRetryTimeout();
     if (this.recognition) {
       this.recognition.abort();
       this.recognition = null;
@@ -45,6 +53,7 @@ export class StubSTTProvider implements SpeechToTextProvider {
   pauseListening(): void {
     if (!this.shouldBeListening || this.isPaused) return;
     this.isPaused = true;
+    this.clearRetryTimeout();
     // abort() avoids firing a final result from buffered audio
     if (this.recognition) {
       this.recognition.abort();
@@ -59,6 +68,13 @@ export class StubSTTProvider implements SpeechToTextProvider {
   }
 
   // ---- internals ----
+
+  private clearRetryTimeout(): void {
+    if (this.retryTimeoutId) {
+      clearTimeout(this.retryTimeoutId);
+      this.retryTimeoutId = null;
+    }
+  }
 
   private createAndStart(): void {
     if (this.recognition) {
@@ -76,6 +92,7 @@ export class StubSTTProvider implements SpeechToTextProvider {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     rec.onresult = (event: any) => {
+      this.networkRetryCount = 0;
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
@@ -96,8 +113,22 @@ export class StubSTTProvider implements SpeechToTextProvider {
       // expected (silence periods, pause/resume cycles). Don't propagate them.
       if (event.error === "no-speech" || event.error === "aborted") return;
 
-      // Fatal errors that won't resolve by restarting — prevent restart loop.
-      if (event.error === "network" || event.error === "not-allowed" || event.error === "service-not-allowed") {
+      // Network errors are often transient — retry silently before giving up.
+      if (event.error === "network") {
+        this.networkRetryCount++;
+        if (this.networkRetryCount > StubSTTProvider.MAX_NETWORK_RETRIES) {
+          this.hasFatalError = true;
+          this.shouldBeListening = false;
+          this.callbacks?.onError?.(
+            "Speech recognition unavailable — check your network connection",
+          );
+        }
+        // Transient: onend will restart with backoff delay
+        return;
+      }
+
+      // Permission errors are always fatal.
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         this.hasFatalError = true;
         this.shouldBeListening = false;
       }
@@ -105,9 +136,7 @@ export class StubSTTProvider implements SpeechToTextProvider {
       const msg =
         event.error === "not-allowed"
           ? "Microphone access denied — check browser permissions"
-          : event.error === "network"
-            ? "Speech recognition unavailable — check your network connection"
-            : `Speech recognition error: ${event.error}`;
+          : `Speech recognition error: ${event.error}`;
       console.error("Speech recognition error:", event.error);
       this.callbacks?.onError?.(msg);
     };
@@ -116,10 +145,21 @@ export class StubSTTProvider implements SpeechToTextProvider {
       this.recognition = null;
       // Chrome auto-stops continuous recognition after ~60s of silence.
       // If the user still wants the mic open and we're not paused, restart.
-      // Don't restart after fatal errors (network, permission) to avoid loops.
+      // Don't restart after fatal errors (permission) to avoid loops.
       if (this.shouldBeListening && !this.isPaused && !this.hasFatalError) {
-        this.callbacks?.onUnexpectedEnd?.();
-        this.createAndStart();
+        if (this.networkRetryCount > 0) {
+          // Backoff: 1s, 2s, 4s
+          const delay = Math.min(1000 * 2 ** (this.networkRetryCount - 1), 4000);
+          this.retryTimeoutId = setTimeout(() => {
+            this.retryTimeoutId = null;
+            if (this.shouldBeListening && !this.isPaused && !this.hasFatalError) {
+              this.createAndStart();
+            }
+          }, delay);
+        } else {
+          this.callbacks?.onUnexpectedEnd?.();
+          this.createAndStart();
+        }
       }
     };
 

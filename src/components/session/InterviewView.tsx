@@ -42,7 +42,7 @@ export function InterviewView({
   personaCompany,
   personaVoiceId,
 }: InterviewViewProps) {
-  const { messages, isLoading, error, sendMessage, endSession, isEnding } =
+  const { messages, isLoading, error, sendMessage, endSession, isEnding, lastTtsAudio } =
     useInterview({ sessionId });
   const [personaImageUrl, setPersonaImageUrl] = useState(initialPersonaImageUrl);
   const { isRecording, analyserNode, startRecording, stopRecording } =
@@ -163,12 +163,18 @@ export function InterviewView({
       return;
     }
 
-    // Fallback: browser TTS / OpenAI TTS
     const tts = getTTSProvider();
     if (!tts.isSupported()) return;
 
     setIsSpeaking(true);
-    tts.speak(lastAssistantMsg.content, personaVoiceId).then(() => setIsSpeaking(false));
+
+    if (lastTtsAudio && tts.speakFromBase64) {
+      // Play server-prefetched audio — no network round-trip
+      tts.speakFromBase64(lastTtsAudio).then(() => setIsSpeaking(false));
+    } else {
+      // Fallback: fetch TTS on demand
+      tts.speak(lastAssistantMsg.content, personaVoiceId).then(() => setIsSpeaking(false));
+    }
 
     return () => {
       tts.stop();
