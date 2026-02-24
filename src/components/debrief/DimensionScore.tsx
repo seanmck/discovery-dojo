@@ -31,6 +31,14 @@ const scoreColors: Record<number, string> = {
   5: "text-emerald-600",
 };
 
+const progressIndicatorColors: Record<number, string> = {
+  1: "[&_[data-slot=progress-indicator]]:bg-red-500",
+  2: "[&_[data-slot=progress-indicator]]:bg-orange-500",
+  3: "[&_[data-slot=progress-indicator]]:bg-amber-500",
+  4: "[&_[data-slot=progress-indicator]]:bg-emerald-500",
+  5: "[&_[data-slot=progress-indicator]]:bg-emerald-600",
+};
+
 export function DimensionScore({ label, data }: DimensionScoreProps) {
   const roundedScore = Math.round(data.score);
 
@@ -48,7 +56,10 @@ export function DimensionScore({ label, data }: DimensionScoreProps) {
             </span>
           </div>
         </div>
-        <Progress value={(data.score / 5) * 100} className="h-2" />
+        <Progress
+          value={(data.score / 5) * 100}
+          className={`h-2 ${progressIndicatorColors[roundedScore] || ""}`}
+        />
       </CardHeader>
       <CardContent className="space-y-3">
         <CardDescription>{data.explanation}</CardDescription>

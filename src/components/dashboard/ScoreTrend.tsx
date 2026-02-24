@@ -27,6 +27,9 @@ interface ScoreTrendProps {
   data: ScoreDataPoint[];
 }
 
+// Deep teal matching primary: oklch(0.55 0.14 175)
+const BRAND_TEAL = "oklch(0.55 0.14 175)";
+
 export function ScoreTrend({ data }: ScoreTrendProps) {
   if (data.length < 2) {
     return null;
@@ -41,7 +44,7 @@ export function ScoreTrend({ data }: ScoreTrendProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-[200px]">
+        <div className="h-[280px]">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
@@ -76,9 +79,9 @@ export function ScoreTrend({ data }: ScoreTrendProps) {
               <Line
                 type="monotone"
                 dataKey="score"
-                stroke="hsl(221, 83%, 53%)"
+                stroke={BRAND_TEAL}
                 strokeWidth={2}
-                dot={{ fill: "hsl(221, 83%, 53%)", strokeWidth: 2 }}
+                dot={{ fill: BRAND_TEAL, strokeWidth: 2 }}
               />
             </LineChart>
           </ResponsiveContainer>

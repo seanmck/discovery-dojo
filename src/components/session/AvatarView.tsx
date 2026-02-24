@@ -7,6 +7,8 @@ interface AvatarViewProps {
   isSpeaking: boolean;
   imageUrl: string | null;
   name: string;
+  occupation?: string;
+  company?: string;
   /** When set, renders a live video stream instead of a static image. */
   mediaStream?: MediaStream | null;
 }
@@ -20,7 +22,7 @@ function getInitials(name: string): string {
     .slice(0, 2);
 }
 
-export function AvatarView({ isSpeaking, imageUrl, name, mediaStream }: AvatarViewProps) {
+export function AvatarView({ isSpeaking, imageUrl, name, occupation, company, mediaStream }: AvatarViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function AvatarView({ isSpeaking, imageUrl, name, mediaStream }: AvatarVi
   const hasVideo = !!mediaStream;
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-2">
       <div
         className={`relative flex items-center justify-center overflow-hidden ${
           hasVideo ? "h-48 w-48 rounded-xl" : "h-24 w-24 rounded-full"
@@ -63,9 +65,17 @@ export function AvatarView({ isSpeaking, imageUrl, name, mediaStream }: AvatarVi
           <span className="absolute inset-0 animate-ping rounded-full bg-primary/20" />
         )}
       </div>
-      <span className="text-xs text-muted-foreground">
-        {isSpeaking ? "Speaking..." : name || "Customer"}
-      </span>
+      <div className="text-center">
+        <p className="text-sm font-medium leading-tight">{name || "Customer"}</p>
+        {occupation && (
+          <p className="text-xs text-muted-foreground">
+            {occupation}{company ? ` at ${company}` : ""}
+          </p>
+        )}
+        {isSpeaking && (
+          <p className="text-xs text-primary mt-0.5">Speaking...</p>
+        )}
+      </div>
     </div>
   );
 }

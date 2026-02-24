@@ -3,42 +3,56 @@
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
-import { Target } from "lucide-react";
+import { Target, LayoutDashboard, Plus, LogOut, LogIn, UserPlus } from "lucide-react";
 
 export function Header() {
   const { data: session } = useSession();
 
   return (
-    <header className="border-b bg-background">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+    <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-sm shadow-sm">
+      <div className="flex h-16 items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2 font-bold text-xl">
           <Target className="h-6 w-6 text-primary" />
-          Discovery Dojo
+          <span className="hidden sm:inline">Discovery Dojo</span>
         </Link>
 
-        <nav className="flex items-center gap-4">
+        <nav className="flex items-center gap-2 sm:gap-4">
           {session ? (
             <>
               <Link href="/dashboard">
-                <Button variant="ghost">Dashboard</Button>
+                <Button variant="ghost" size="sm">
+                  <LayoutDashboard className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Dashboard</span>
+                </Button>
               </Link>
               <Link href="/session/new">
-                <Button>New Session</Button>
+                <Button size="sm">
+                  <Plus className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">New Session</span>
+                </Button>
               </Link>
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => signOut({ callbackUrl: "/" })}
               >
-                Sign Out
+                <LogOut className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Sign Out</span>
               </Button>
             </>
           ) : (
             <>
               <Link href="/login">
-                <Button variant="ghost">Sign In</Button>
+                <Button variant="ghost" size="sm">
+                  <LogIn className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Sign In</span>
+                </Button>
               </Link>
               <Link href="/register">
-                <Button>Get Started</Button>
+                <Button size="sm">
+                  <UserPlus className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Get Started</span>
+                </Button>
               </Link>
             </>
           )}

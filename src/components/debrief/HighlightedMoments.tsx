@@ -5,7 +5,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { HighlightedMoment } from "@/types/scoring";
@@ -21,18 +20,21 @@ const momentConfig = {
     label: "Strong Moment",
     variant: "default" as const,
     borderColor: "border-l-green-500",
+    iconBg: "bg-emerald-500/15 text-emerald-600",
   },
   MISSED: {
     icon: AlertTriangle,
     label: "Missed Opportunity",
     variant: "destructive" as const,
     borderColor: "border-l-orange-500",
+    iconBg: "bg-orange-500/15 text-orange-600",
   },
   COACHING: {
     icon: GraduationCap,
     label: "Coaching Moment",
     variant: "secondary" as const,
     borderColor: "border-l-blue-500",
+    iconBg: "bg-blue-500/15 text-blue-600",
   },
 };
 
@@ -47,10 +49,16 @@ export function HighlightedMoments({ moments }: HighlightedMomentsProps) {
         const Icon = config.icon;
 
         return (
-          <Card key={i} className={`border-l-4 ${config.borderColor}`}>
+          <Card
+            key={i}
+            className={`border-l-4 ${config.borderColor} animate-fade-in-up`}
+            style={{ animationDelay: `${i * 100}ms` }}
+          >
             <CardHeader className="pb-2">
               <div className="flex items-center gap-2">
-                <Icon className="h-4 w-4" />
+                <div className={`flex h-7 w-7 items-center justify-center rounded-full ${config.iconBg}`}>
+                  <Icon className="h-3.5 w-3.5" />
+                </div>
                 <Badge variant={config.variant}>{config.label}</Badge>
               </div>
             </CardHeader>

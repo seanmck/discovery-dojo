@@ -34,10 +34,16 @@ const scoreColor = (score: number) => {
   return "text-orange-500";
 };
 
+const scoreDot = (score: number) => {
+  if (score >= 4) return "bg-emerald-500";
+  if (score >= 3) return "bg-amber-500";
+  return "bg-orange-500";
+};
+
 export function SessionList({ sessions }: SessionListProps) {
   if (sessions.length === 0) {
     return (
-      <Card>
+      <Card className="animate-fade-in">
         <CardContent className="flex flex-col items-center justify-center py-12">
           <MessageSquare className="mb-4 h-12 w-12 text-muted-foreground/40" />
           <p className="text-lg font-medium">No sessions yet</p>
@@ -57,7 +63,7 @@ export function SessionList({ sessions }: SessionListProps) {
 
   return (
     <div className="space-y-3">
-      {sessions.map((session) => (
+      {sessions.map((session, index) => (
         <Link
           key={session.id}
           href={
@@ -66,7 +72,10 @@ export function SessionList({ sessions }: SessionListProps) {
               : `/session/${session.id}`
           }
         >
-          <Card className="transition-colors hover:bg-muted/50">
+          <Card
+            className="transition-all hover:bg-muted/50 hover:-translate-y-0.5 hover:shadow-sm animate-fade-in-up"
+            style={{ animationDelay: `${index * 75}ms` }}
+          >
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -82,11 +91,14 @@ export function SessionList({ sessions }: SessionListProps) {
                 </div>
                 <div className="flex items-center gap-2">
                   {session.overallScore !== null && (
-                    <span
-                      className={`text-xl font-bold ${scoreColor(session.overallScore)}`}
-                    >
-                      {session.overallScore.toFixed(1)}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <div className={`h-2 w-2 rounded-full ${scoreDot(session.overallScore)}`} />
+                      <span
+                        className={`text-xl font-bold ${scoreColor(session.overallScore)}`}
+                      >
+                        {session.overallScore.toFixed(1)}
+                      </span>
+                    </div>
                   )}
                   <ArrowRight className="h-4 w-4 text-muted-foreground" />
                 </div>

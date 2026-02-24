@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,24 +17,27 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Smile, User, Shield } from "lucide-react";
 import type { Difficulty, Mode } from "@/types/session";
 
-const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; description: string }[] = [
+const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; description: string; color: string }[] = [
   {
     value: "FRIENDLY",
     label: "Friendly",
-    icon: <Smile className="h-5 w-5" />,
+    icon: <Smile className="h-5 w-5 text-emerald-500" />,
     description: "Open, talkative persona. Great for beginners.",
+    color: "border-emerald-500 bg-emerald-500/5",
   },
   {
     value: "REALISTIC",
     label: "Realistic",
-    icon: <User className="h-5 w-5" />,
+    icon: <User className="h-5 w-5 text-amber-500" />,
     description: "Typical interviewee. Vague questions get vague answers.",
+    color: "border-amber-500 bg-amber-500/5",
   },
   {
     value: "TOUGH",
     label: "Tough",
-    icon: <Shield className="h-5 w-5" />,
+    icon: <Shield className="h-5 w-5 text-red-500" />,
     description: "Busy, impatient. Only opens up to skilled questioning.",
+    color: "border-red-500 bg-red-500/5",
   },
 ];
 
@@ -44,6 +47,13 @@ const modes: { value: Mode; label: string; description: string }[] = [
   { value: "VIDEO", label: "Video Avatar", description: "Live video conversation" },
 ];
 
+const loadingMessages = [
+  "Crafting personality...",
+  "Building backstory...",
+  "Setting the scene...",
+  "Preparing interview...",
+];
+
 export function SetupForm() {
   const router = useRouter();
   const [contextSeed, setContextSeed] = useState("");
@@ -51,6 +61,15 @@ export function SetupForm() {
   const [mode, setMode] = useState<Mode>("TEXT");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingMsgIndex, setLoadingMsgIndex] = useState(0);
+
+  useEffect(() => {
+    if (!loading) return;
+    const interval = setInterval(() => {
+      setLoadingMsgIndex((i) => (i + 1) % loadingMessages.length);
+    }, 2500);
+    return () => clearInterval(interval);
+  }, [loading]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -61,6 +80,7 @@ export function SetupForm() {
 
     setError("");
     setLoading(true);
+    setLoadingMsgIndex(0);
 
     try {
       const res = await fetch("/api/sessions", {
@@ -84,7 +104,7 @@ export function SetupForm() {
 
   return (
     <form onSubmit={handleSubmit}>
-      <Card className="mx-auto max-w-2xl">
+      <Card className="mx-auto max-w-2xl animate-fade-in-up">
         <CardHeader>
           <CardTitle>New Interview Session</CardTitle>
           <CardDescription>
@@ -125,10 +145,10 @@ export function SetupForm() {
                   key={d.value}
                   type="button"
                   onClick={() => setDifficulty(d.value)}
-                  className={`flex flex-col items-center gap-2 rounded-lg border-2 p-4 text-center transition-colors ${
+                  className={`flex flex-col items-center gap-2 rounded-lg border-2 p-4 text-center transition-all ${
                     difficulty === d.value
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50"
+                      ? d.color
+                      : "border-border hover:border-primary/50 hover:scale-[1.02]"
                   }`}
                 >
                   {d.icon}
@@ -150,10 +170,10 @@ export function SetupForm() {
                   key={m.value}
                   type="button"
                   onClick={() => setMode(m.value)}
-                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-colors ${
+                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
                     mode === m.value
                       ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50"
+                      : "border-border hover:border-primary/50 hover:scale-[1.02]"
                   }`}
                 >
                   <span className="text-sm font-medium">{m.label}</span>
@@ -170,7 +190,7 @@ export function SetupForm() {
             {loading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Generating persona...
+                {loadingMessages[loadingMsgIndex]}
               </>
             ) : (
               "Start Interview"
