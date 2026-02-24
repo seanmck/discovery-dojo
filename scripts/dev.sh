@@ -41,11 +41,19 @@ fi
 
 # ── database ─────────────────────────────────────────
 green "Starting PostgreSQL..."
-docker compose up -d --wait 2>/dev/null || docker compose up -d
+if docker container inspect discovery-dojo-db &>/dev/null; then
+  # Container exists — ensure it's running
+  if ! docker inspect --format='{{.State.Running}}' discovery-dojo-db 2>/dev/null | grep -q true; then
+    docker start discovery-dojo-db
+  fi
+  green "PostgreSQL container already running"
+else
+  docker compose up -d --wait 2>/dev/null || docker compose up -d
+fi
 
 # Wait for Postgres to accept connections
 for i in $(seq 1 15); do
-  if docker compose exec -T postgres pg_isready -U dojo &>/dev/null; then
+  if docker exec discovery-dojo-db pg_isready -U dojo &>/dev/null; then
     break
   fi
   if [ "$i" -eq 15 ]; then
