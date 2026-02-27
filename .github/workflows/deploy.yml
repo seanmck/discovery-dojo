@@ -3,6 +3,7 @@ name: Deploy to Azure Container Apps
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   id-token: write   # Required for OIDC login to Azure
@@ -32,16 +33,10 @@ jobs:
 
       - name: Build and push Docker image
         run: |
-          IMAGE=${{ env.ACR_NAME }}.azurecr.io/${{ env.APP_NAME }}:${{ github.sha }}
-          docker build -t $IMAGE .
-          docker push $IMAGE
-
-      - name: Run database migrations
-        run: |
-          az containerapp exec \
-            --name ${{ env.APP_NAME }} \
-            --resource-group ${{ env.RESOURCE_GROUP }} \
-            --command "npx prisma migrate deploy"
+          IMAGE=${{ env.ACR_NAME }}.azurecr.io/${{ env.APP_NAME }}
+          docker build -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
+          docker push $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
 
       - name: Deploy new revision
         run: |
@@ -49,3 +44,11 @@ jobs:
             --name ${{ env.APP_NAME }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --image ${{ env.ACR_NAME }}.azurecr.io/${{ env.APP_NAME }}:${{ github.sha }}
+
+      - name: Run database migrations
+        continue-on-error: true  # May fail on first deploy before container is running
+        run: |
+          az containerapp exec \
+            --name ${{ env.APP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --command "npx prisma migrate deploy"
