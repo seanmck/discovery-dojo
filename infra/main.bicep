@@ -52,7 +52,6 @@ module containerApps 'modules/container-apps.bicep' = {
     acrLoginServer: acr.outputs.acrLoginServer
     imageTag: imageTag
     identityId: acr.outputs.identityId
-    identityClientId: acr.outputs.identityClientId
     databaseUrl: 'postgresql://${postgres.outputs.adminLogin}:${postgresAdminPassword}@${postgres.outputs.serverFqdn}:5432/${postgres.outputs.databaseName}?sslmode=require'
     authSecret: authSecret
     anthropicApiKey: anthropicApiKey

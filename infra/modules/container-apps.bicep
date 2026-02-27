@@ -13,9 +13,6 @@ param imageTag string = 'latest'
 @description('Managed identity resource ID for ACR pull')
 param identityId string
 
-@description('Managed identity client ID')
-param identityClientId string
-
 @description('PostgreSQL connection string')
 @secure()
 param databaseUrl string

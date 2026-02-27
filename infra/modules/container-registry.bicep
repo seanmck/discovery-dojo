@@ -35,4 +35,3 @@ resource acrPullRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 output acrLoginServer string = acr.properties.loginServer
 output acrName string = acr.name
 output identityId string = identity.id
-output identityClientId string = identity.properties.clientId
