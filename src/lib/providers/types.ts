@@ -1,11 +1,22 @@
+export interface STTCallbacks {
+  onFinalResult: (text: string) => void;
+  onInterimResult?: (text: string) => void;
+  onError?: (error: string) => void;
+  onUnexpectedEnd?: () => void;
+}
+
 export interface SpeechToTextProvider {
-  startListening(onResult: (text: string) => void): Promise<void>;
+  startListening(callbacks: STTCallbacks): Promise<void>;
   stopListening(): void;
+  pauseListening(): void;
+  resumeListening(): void;
   isSupported(): boolean;
 }
 
 export interface TextToSpeechProvider {
   speak(text: string, voice?: string): Promise<void>;
+  /** Play audio from a base64-encoded string (e.g. server-prefetched TTS). */
+  speakFromBase64?(base64: string): Promise<void>;
   stop(): void;
   isSupported(): boolean;
 }

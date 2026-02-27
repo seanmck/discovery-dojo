@@ -63,6 +63,24 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
     });
   }
 
+  async speakFromBase64(base64: string): Promise<void> {
+    if (!this.isSupported()) return;
+    this.stop();
+
+    this.audio = new Audio(`data:audio/mpeg;base64,${base64}`);
+
+    return new Promise<void>((resolve) => {
+      const cleanup = () => {
+        this.audio = null;
+        resolve();
+      };
+
+      this.audio!.onended = cleanup;
+      this.audio!.onerror = cleanup;
+      this.audio!.play().catch(cleanup);
+    });
+  }
+
   stop(): void {
     if (this.abortController) {
       this.abortController.abort();

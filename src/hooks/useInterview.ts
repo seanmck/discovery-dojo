@@ -14,6 +14,7 @@ interface UseInterviewReturn {
   sendMessage: (content: string) => Promise<void>;
   endSession: () => Promise<void>;
   isEnding: boolean;
+  lastTtsAudio: string | null;
 }
 
 export function useInterview({
@@ -23,6 +24,7 @@ export function useInterview({
   const [isLoading, setIsLoading] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastTtsAudio, setLastTtsAudio] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const sendMessage = useCallback(
@@ -62,6 +64,7 @@ export function useInterview({
           data.userMessage,
           data.assistantMessage,
         ]);
+        setLastTtsAudio(data.ttsAudio ?? null);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
         setError(err instanceof Error ? err.message : "Something went wrong");
@@ -96,5 +99,5 @@ export function useInterview({
     }
   }, [sessionId]);
 
-  return { messages, isLoading, error, sendMessage, endSession, isEnding };
+  return { messages, isLoading, error, sendMessage, endSession, isEnding, lastTtsAudio };
 }

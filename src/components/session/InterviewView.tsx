@@ -42,17 +42,46 @@ export function InterviewView({
   personaCompany,
   personaVoiceId,
 }: InterviewViewProps) {
-  const { messages, isLoading, error, sendMessage, endSession, isEnding } =
+  const { messages, isLoading, error, sendMessage, endSession, isEnding, lastTtsAudio } =
     useInterview({ sessionId });
   const [personaImageUrl, setPersonaImageUrl] = useState(initialPersonaImageUrl);
   const { isRecording, analyserNode, startRecording, stopRecording } =
     useAudioRecorder();
-  const { isListening, startListening, stopListening, transcript } =
-    useSpeechToText();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [avatarStream, setAvatarStream] = useState<MediaStream | null>(null);
   const avatarRef = useRef<AvatarProvider | null>(null);
   const avatarReadyRef = useRef(false);
+
+  // Message queue: holds utterances that arrive while isLoading is true
+  const messageQueueRef = useRef<string[]>([]);
+
+  const handleUtterance = useCallback(
+    (text: string) => {
+      if (isLoading) {
+        messageQueueRef.current.push(text);
+      } else {
+        sendMessage(text);
+      }
+    },
+    [isLoading, sendMessage],
+  );
+
+  const {
+    isUnmuted,
+    toggleMute,
+    pause,
+    resume,
+    interimTranscript,
+    error: sttError,
+  } = useSpeechToText({ onUtterance: handleUtterance });
+
+  // Drain the message queue when isLoading becomes false
+  useEffect(() => {
+    if (!isLoading && messageQueueRef.current.length > 0) {
+      const next = messageQueueRef.current.shift()!;
+      sendMessage(next);
+    }
+  }, [isLoading, sendMessage]);
 
   // Poll for portrait if it wasn't ready at page load
   useEffect(() => {
@@ -106,13 +135,15 @@ export function InterviewView({
     };
   }, [isVideoMode]);
 
-  // When STT produces a transcript, send it as a message
+  // Echo suppression: pause listening while AI speaks, resume when done
   useEffect(() => {
-    if (transcript) {
-      stopRecording();
-      sendMessage(transcript);
+    if (!isAudioMode || !isUnmuted) return;
+    if (isSpeaking) {
+      pause();
+    } else {
+      resume();
     }
-  }, [transcript, sendMessage, stopRecording]);
+  }, [isSpeaking, isAudioMode, isUnmuted, pause, resume]);
 
   // Speak the latest assistant message.
   // VIDEO mode with live avatar: send text to LiveAvatar (it handles voice + lip sync).
@@ -132,12 +163,18 @@ export function InterviewView({
       return;
     }
 
-    // Fallback: browser TTS / OpenAI TTS
     const tts = getTTSProvider();
     if (!tts.isSupported()) return;
 
     setIsSpeaking(true);
-    tts.speak(lastAssistantMsg.content, personaVoiceId).then(() => setIsSpeaking(false));
+
+    if (lastTtsAudio && tts.speakFromBase64) {
+      // Play server-prefetched audio — no network round-trip
+      tts.speakFromBase64(lastTtsAudio).then(() => setIsSpeaking(false));
+    } else {
+      // Fallback: fetch TTS on demand
+      tts.speak(lastAssistantMsg.content, personaVoiceId).then(() => setIsSpeaking(false));
+    }
 
     return () => {
       tts.stop();
@@ -147,21 +184,15 @@ export function InterviewView({
   }, [lastAssistantMsgId, isAudioMode]);
 
   const handleMicToggle = useCallback(async () => {
-    if (isListening || isRecording) {
-      stopListening();
-      stopRecording();
-    } else {
+    if (!isUnmuted) {
+      // About to unmute — start audio recorder for visualization
       await startRecording();
-      await startListening();
+    } else {
+      // About to mute — stop recorder
+      stopRecording();
     }
-  }, [
-    isListening,
-    isRecording,
-    startListening,
-    stopListening,
-    startRecording,
-    stopRecording,
-  ]);
+    await toggleMute();
+  }, [isUnmuted, toggleMute, startRecording, stopRecording]);
 
   return (
     <div className="relative flex h-[calc(100vh-4rem)] flex-col">
@@ -191,10 +222,10 @@ export function InterviewView({
       </div>
 
       {/* Error display */}
-      {error && (
+      {(error || sttError) && (
         <div className="px-4 pt-2">
           <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{error || sttError}</AlertDescription>
           </Alert>
         </div>
       )}
@@ -214,6 +245,13 @@ export function InterviewView({
             analyserNode={analyserNode}
             isActive={isRecording}
           />
+        </div>
+      )}
+
+      {/* Interim transcript indicator */}
+      {isAudioMode && interimTranscript && (
+        <div className="px-4 py-1.5 text-xs text-muted-foreground italic border-b bg-muted/30">
+          {interimTranscript}...
         </div>
       )}
 
@@ -240,7 +278,8 @@ export function InterviewView({
         isLoading={isLoading}
         isEnding={isEnding}
         isAudioMode={isAudioMode}
-        isRecording={isRecording || isListening}
+        isUnmuted={isUnmuted}
+        isSpeaking={isSpeaking}
         onMicToggle={handleMicToggle}
       />
     </div>
