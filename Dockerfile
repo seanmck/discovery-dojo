@@ -12,6 +12,12 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
+# NEXT_PUBLIC_ vars must be set at build time to be inlined into client JS
+ARG NEXT_PUBLIC_ENABLE_AUDIO_MODE=false
+ARG NEXT_PUBLIC_ENABLE_VIDEO_MODE=false
+ENV NEXT_PUBLIC_ENABLE_AUDIO_MODE=$NEXT_PUBLIC_ENABLE_AUDIO_MODE
+ENV NEXT_PUBLIC_ENABLE_VIDEO_MODE=$NEXT_PUBLIC_ENABLE_VIDEO_MODE
+
 RUN npx prisma generate
 RUN npm run build
 
