@@ -41,10 +41,10 @@ const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; d
   },
 ];
 
-const modes: { value: Mode; label: string; description: string }[] = [
-  { value: "TEXT", label: "Text Chat", description: "Type your questions" },
-  { value: "AUDIO", label: "Voice", description: "Speak your questions" },
-  { value: "VIDEO", label: "Video Avatar", description: "Live video conversation" },
+const modes: { value: Mode; label: string; description: string; enabled: boolean }[] = [
+  { value: "TEXT", label: "Text Chat", description: "Type your questions", enabled: true },
+  { value: "AUDIO", label: "Voice", description: "Speak your questions", enabled: process.env.NEXT_PUBLIC_ENABLE_AUDIO_MODE === "true" },
+  { value: "VIDEO", label: "Video Avatar", description: "Live video conversation", enabled: process.env.NEXT_PUBLIC_ENABLE_VIDEO_MODE === "true" },
 ];
 
 const loadingMessages = [
@@ -169,16 +169,19 @@ export function SetupForm() {
                 <button
                   key={m.value}
                   type="button"
-                  onClick={() => setMode(m.value)}
+                  onClick={() => m.enabled && setMode(m.value)}
+                  disabled={!m.enabled}
                   className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
-                    mode === m.value
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50 hover:scale-[1.02]"
+                    !m.enabled
+                      ? "border-border opacity-40 cursor-not-allowed"
+                      : mode === m.value
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:border-primary/50 hover:scale-[1.02]"
                   }`}
                 >
                   <span className="text-sm font-medium">{m.label}</span>
                   <span className="text-xs text-muted-foreground">
-                    {m.description}
+                    {m.enabled ? m.description : "Coming soon"}
                   </span>
                 </button>
               ))}
