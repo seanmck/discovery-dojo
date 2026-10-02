@@ -15,6 +15,8 @@ This idempotent script:
 - Creates the `discovery-dojo-aks` user-assigned managed identity.
 - Federates it with the `discovery-dojo` service account in both the
   `discovery-dojo` and `discovery-dojo-staging` namespaces.
+- Creates a dedicated `discovery-dojo-staging` frontend on the existing
+  `playground-agc` Application Gateway for Containers resource.
 - Grants `Key Vault Secrets User` on `seanmck-kv-playground`.
 - Attaches `discoverydojoacr` to `aks-playground`.
 - Allows the AKS outbound IP to reach Azure PostgreSQL.
@@ -114,35 +116,25 @@ kubectl apply -f argocd/staging-application.yaml
 Wait for both applications' migration hooks, Deployments, Certificates, and
 HTTPRoutes to become healthy.
 
-## 6. Add the TLS certificate to the shared Gateway
+The root `k8s/kustomization.yaml` remains as a production compatibility shim,
+so the already-installed production Argo application continues rendering
+valid manifests during the path transition.
 
-The shared Gateway is intentionally not owned by this repository. After both
-certificates are ready, add their Secrets to the HTTPS listener:
+## 6. Configure staging DNS
 
-```bash
-kubectl patch gateway playground-gateway \
-  --namespace gateway \
-  --type json \
-  --patch '[{"op":"add","path":"/spec/listeners/1/tls/certificateRefs/-","value":{"group":"","kind":"Secret","name":"discovery-dojo-tls","namespace":"discovery-dojo"}}]'
+Production continues using the shared `playground-gateway`. Staging owns a
+namespace-scoped Gateway and dedicated frontend on the same Application
+Gateway for Containers resource so its certificate does not consume a slot on
+the shared listener.
 
-kubectl patch gateway playground-gateway \
-  --namespace gateway \
-  --type json \
-  --patch '[{"op":"add","path":"/spec/listeners/1/tls/certificateRefs/-","value":{"group":"","kind":"Secret","name":"discovery-dojo-tls","namespace":"discovery-dojo-staging"}}]'
-```
-
-The Argo application creates a namespace-local `ReferenceGrant` that permits
-this cross-namespace Secret reference. Confirm the HTTPS listener and route
-remain programmed before changing DNS.
-
-Create a DNS record for staging that points to the shared Gateway:
+Create a DNS record for staging that points to the dedicated frontend:
 
 ```bash
 az network dns record-set cname set-record \
   --resource-group seanmckdnsrg \
   --zone-name seanmck.dev \
   --record-set-name dojo-staging \
-  --cname hjaxdrgphxfchhbq.fz89.alb.azure.com
+  --cname cegtebakbtgtarhe.fz63.alb.azure.com
 ```
 
 Validate staging directly:

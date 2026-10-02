@@ -4,6 +4,7 @@ namespace: discovery-dojo-staging
 resources:
   - ../../base
   - namespace.yaml
+  - gateway.yaml
 images:
   - name: discoverydojoacr.azurecr.io/discovery-dojo
     newTag: "8aa85ce41cc1da73bbc607227d0ab56ad8fbe078"

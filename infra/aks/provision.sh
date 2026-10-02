@@ -5,6 +5,9 @@ subscription_id="${AZURE_SUBSCRIPTION_ID:-$(az account show --query id -o tsv)}"
 tenant_id="${AZURE_TENANT_ID:-$(az account show --query tenantId -o tsv)}"
 aks_resource_group="${AKS_RESOURCE_GROUP:-rg-playground}"
 aks_name="${AKS_NAME:-aks-playground}"
+alb_resource_group="${ALB_RESOURCE_GROUP:-rg-playground}"
+alb_name="${ALB_NAME:-playground-agc}"
+staging_frontend_name="${STAGING_FRONTEND_NAME:-discovery-dojo-staging}"
 acr_name="${ACR_NAME:-discoverydojoacr}"
 identity_name="${IDENTITY_NAME:-discovery-dojo-aks}"
 identity_resource_group="${IDENTITY_RESOURCE_GROUP:-rg-playground}"
@@ -85,6 +88,18 @@ az aks update \
   --name "$aks_name" \
   --attach-acr "$acr_name" \
   --output none
+
+if ! az network alb frontend show \
+  --resource-group "$alb_resource_group" \
+  --alb-name "$alb_name" \
+  --name "$staging_frontend_name" \
+  --output none 2>/dev/null; then
+  az network alb frontend create \
+    --resource-group "$alb_resource_group" \
+    --alb-name "$alb_name" \
+    --name "$staging_frontend_name" \
+    --output none
+fi
 
 if az postgres flexible-server firewall-rule show \
   --resource-group "$postgres_resource_group" \
