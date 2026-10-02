@@ -1,0 +1,104 @@
+# AKS prerequisites and cutover
+
+The application manifests in `k8s/` target the existing `aks-playground` cluster, shared `playground-gateway`, and `seanmck-kv-playground` Key Vault.
+
+## 1. Provision identity, registry, and database access
+
+From the repository root:
+
+```bash
+./infra/aks/provision.sh
+```
+
+This idempotent script:
+
+- Creates the `discovery-dojo-aks` user-assigned managed identity.
+- Federates it with `system:serviceaccount:discovery-dojo:discovery-dojo`.
+- Grants `Key Vault Secrets User` on `seanmck-kv-playground`.
+- Attaches `discoverydojoacr` to `aks-playground`.
+- Allows the AKS outbound IP to reach Azure PostgreSQL.
+- Writes the managed identity client ID to `k8s/identity-config.yaml`.
+
+Review and commit the generated client ID before deploying.
+
+## 2. Copy required secrets
+
+```bash
+./infra/aks/copy-container-app-secrets.sh
+```
+
+The script copies the existing Container Apps values without printing them:
+
+- `database-url` to `discovery-dojo-database-url`
+- `auth-secret` to `discovery-dojo-auth-secret`
+- `anthropic-api-key` to `discovery-dojo-anthropic-api-key`
+
+If optional providers are enabled, create their Key Vault secrets and add the corresponding objects to `k8s/secret-provider-class.yaml`.
+
+## 3. Register the private repository with Argo CD
+
+The repository is private. Reuse the existing GitHub credential currently
+stored in Argo CD without printing it:
+
+```bash
+./infra/aks/register-argocd-repository.sh
+```
+
+The current credential must have access to `seanmck/discovery-dojo`.
+
+## 4. Bootstrap Argo CD
+
+After the branch is merged to `main` and Argo CD can read the repository:
+
+```bash
+kubectl apply -f argocd/application.yaml
+```
+
+Wait for the migration hook, Deployment, Certificate, and HTTPRoute to become healthy.
+
+## 5. Add the TLS certificate to the shared Gateway
+
+The shared Gateway is intentionally not owned by this repository. After `discovery-dojo-tls` is ready, add its Secret to the HTTPS listener:
+
+```bash
+kubectl patch gateway playground-gateway \
+  --namespace gateway \
+  --type json \
+  --patch '[{"op":"add","path":"/spec/listeners/1/tls/certificateRefs/-","value":{"group":"","kind":"Secret","name":"discovery-dojo-tls","namespace":"discovery-dojo"}}]'
+```
+
+Confirm the HTTPS listener and route remain programmed before changing DNS.
+
+## 6. Validate before DNS cutover
+
+```bash
+curl --connect-to \
+  dojo.seanmck.dev:443:hjaxdrgphxfchhbq.fz89.alb.azure.com:443 \
+  https://dojo.seanmck.dev/api/health
+```
+
+Exercise registration, login, session creation, messaging, and debrief generation against the Gateway endpoint.
+
+## 7. Cut over DNS
+
+Reduce the existing CNAME TTL before the maintenance window, then change `dojo.seanmck.dev` from the Container Apps hostname to:
+
+```text
+hjaxdrgphxfchhbq.fz89.alb.azure.com
+```
+
+Retain Container Apps during the validation window. Roll back by restoring the previous CNAME:
+
+```text
+discovery-dojo.bravegrass-95b72740.swedencentral.azurecontainerapps.io
+```
+
+## 8. Retire Container Apps
+
+After acceptance:
+
+1. Deploy `infra/main.bicep` with `deployContainerApp=false`.
+2. Delete the legacy Container App and managed environment.
+3. Remove the ACA-only ACR pull identity if unused.
+4. Remove PostgreSQL's broad `AllowAzureServices` rule after confirming the explicit AKS rule works and no other consumers depend on it.
+5. Restore the desired DNS TTL.

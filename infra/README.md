@@ -83,9 +83,35 @@ az containerapp exec \
   --command "npx prisma migrate deploy"
 ```
 
-## Ongoing Deployment
+## AKS Deployment
+
+The production compute target is moving to `aks-playground`. See
+[`infra/aks/README.md`](aks/README.md) for workload identity, Key Vault,
+registry access, PostgreSQL networking, Argo CD bootstrap, Gateway TLS, DNS
+cutover, and rollback instructions.
+
+The ACR and PostgreSQL resources remain managed by `infra/main.bicep`.
+Container Apps can be omitted after cutover:
+
+```bash
+az deployment group create \
+  --resource-group discovery-dojo-rg \
+  --template-file infra/main.bicep \
+  --parameters \
+    deployContainerApp=false \
+    postgresAdminPassword='<EXISTING_PASSWORD>'
+```
+
+Do not set `deployContainerApp=false` until the AKS deployment has passed the
+cutover validation window.
+
+## Legacy Container Apps Deployment
 
 Push to `main` → GitHub Actions automatically builds, pushes, migrates, and deploys.
+
+This workflow description applies only before the AKS GitOps workflow is
+merged. After migration, GitHub Actions builds and pushes an immutable image,
+updates `k8s/kustomization.yaml`, and Argo CD deploys it.
 
 ## Estimated Costs (USD/month)
 

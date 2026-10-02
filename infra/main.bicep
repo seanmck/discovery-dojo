@@ -24,6 +24,9 @@ param imageTag string = 'latest'
 @description('Claude model ID')
 param claudeModel string = 'claude-sonnet-4-5-20250929'
 
+@description('Whether to deploy the legacy Azure Container Apps compute resources')
+param deployContainerApp bool = true
+
 // ---- Container Registry ----
 module acr 'modules/container-registry.bicep' = {
   name: 'acr-deployment'
@@ -44,7 +47,7 @@ module postgres 'modules/postgres.bicep' = {
 }
 
 // ---- Container Apps ----
-module containerApps 'modules/container-apps.bicep' = {
+module containerApps 'modules/container-apps.bicep' = if (deployContainerApp) {
   name: 'container-apps-deployment'
   params: {
     appName: appName
@@ -60,7 +63,7 @@ module containerApps 'modules/container-apps.bicep' = {
 }
 
 // ---- Outputs ----
-output appUrl string = containerApps.outputs.appUrl
+output appUrl string = deployContainerApp ? containerApps!.outputs.appUrl : ''
 output acrLoginServer string = acr.outputs.acrLoginServer
 output acrName string = acr.outputs.acrName
 output postgresServerFqdn string = postgres.outputs.serverFqdn
