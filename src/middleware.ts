@@ -9,8 +9,12 @@ export function middleware(request: NextRequest) {
     request.cookies.get("__Secure-authjs.session-token")?.value;
 
   if (!sessionToken) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("callbackUrl", request.url);
+    const publicRequestUrl = new URL(
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+      process.env.AUTH_URL ?? request.url,
+    );
+    const loginUrl = new URL("/login", publicRequestUrl);
+    loginUrl.searchParams.set("callbackUrl", publicRequestUrl.toString());
     return NextResponse.redirect(loginUrl);
   }
 
