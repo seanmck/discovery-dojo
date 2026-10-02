@@ -9,6 +9,7 @@ spec:
       sectionName: https
   hostnames:
     - dojo.seanmck.dev
+    - dojo-aks.seanmck.dev
   rules:
     - matches:
         - path:

@@ -74,10 +74,20 @@ remain programmed before changing DNS.
 
 ## 6. Validate before DNS cutover
 
+Create the temporary validation record:
+
 ```bash
-curl --connect-to \
-  dojo.seanmck.dev:443:hjaxdrgphxfchhbq.fz89.alb.azure.com:443 \
-  https://dojo.seanmck.dev/api/health
+az network dns record-set cname set-record \
+  --resource-group seanmckdnsrg \
+  --zone-name seanmck.dev \
+  --record-set-name dojo-aks \
+  --cname hjaxdrgphxfchhbq.fz89.alb.azure.com
+```
+
+Then validate the AKS-only hostname:
+
+```bash
+curl https://dojo-aks.seanmck.dev/api/health
 ```
 
 Exercise registration, login, session creation, messaging, and debrief generation against the Gateway endpoint.
@@ -104,4 +114,5 @@ After acceptance:
 2. Delete the legacy Container App and managed environment.
 3. Remove the ACA-only ACR pull identity if unused.
 4. Remove PostgreSQL's broad `AllowAzureServices` rule after confirming the explicit AKS rule works and no other consumers depend on it.
-5. Restore the desired DNS TTL.
+5. Delete the temporary `dojo-aks` CNAME.
+6. Restore the desired DNS TTL.
