@@ -1,0 +1,25 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: discovery-dojo-staging
+  annotations:
+    alb.networking.azure.io/alb-id: /subscriptions/90c3d154-5f70-4d38-adea-9557ef27a699/resourceGroups/rg-playground/providers/Microsoft.ServiceNetworking/trafficControllers/playground-agc
+spec:
+  gatewayClassName: azure-alb-external
+  addresses:
+    - type: alb.networking.azure.io/alb-frontend
+      value: discovery-dojo-staging
+  listeners:
+    - name: https
+      hostname: dojo-staging.seanmck.dev
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: discovery-dojo-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

@@ -8,4 +8,4 @@ spec:
     kind: ClusterIssuer
     name: letsencrypt-prod
   dnsNames:
-    - dojo.seanmck.dev
+    - replace-me.invalid

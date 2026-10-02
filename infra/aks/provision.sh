@@ -5,6 +5,9 @@ subscription_id="${AZURE_SUBSCRIPTION_ID:-$(az account show --query id -o tsv)}"
 tenant_id="${AZURE_TENANT_ID:-$(az account show --query tenantId -o tsv)}"
 aks_resource_group="${AKS_RESOURCE_GROUP:-rg-playground}"
 aks_name="${AKS_NAME:-aks-playground}"
+alb_resource_group="${ALB_RESOURCE_GROUP:-rg-playground}"
+alb_name="${ALB_NAME:-playground-agc}"
+staging_frontend_name="${STAGING_FRONTEND_NAME:-discovery-dojo-staging}"
 acr_name="${ACR_NAME:-discoverydojoacr}"
 identity_name="${IDENTITY_NAME:-discovery-dojo-aks}"
 identity_resource_group="${IDENTITY_RESOURCE_GROUP:-rg-playground}"
@@ -13,8 +16,8 @@ key_vault_name="${KEY_VAULT_NAME:-seanmck-kv-playground}"
 postgres_resource_group="${POSTGRES_RESOURCE_GROUP:-discovery-dojo-rg}"
 postgres_name="${POSTGRES_NAME:-discovery-dojo-pg}"
 aks_outbound_ip="${AKS_OUTBOUND_IP:-4.246.13.203}"
-namespace="${KUBERNETES_NAMESPACE:-discovery-dojo}"
 service_account="${KUBERNETES_SERVICE_ACCOUNT:-discovery-dojo}"
+namespaces="${KUBERNETES_NAMESPACES:-discovery-dojo discovery-dojo-staging}"
 
 az account set --subscription "$subscription_id"
 
@@ -42,20 +45,28 @@ issuer="$(az aks show \
   --name "$aks_name" \
   --query oidcIssuerProfile.issuerUrl -o tsv)"
 
-if ! az identity federated-credential show \
-  --resource-group "$identity_resource_group" \
-  --identity-name "$identity_name" \
-  --name "$service_account" \
-  --output none 2>/dev/null; then
-  az identity federated-credential create \
+for namespace in $namespaces; do
+  if [ "$namespace" = "discovery-dojo" ]; then
+    credential_name="$service_account"
+  else
+    credential_name="${service_account}-staging"
+  fi
+
+  if ! az identity federated-credential show \
     --resource-group "$identity_resource_group" \
     --identity-name "$identity_name" \
-    --name "$service_account" \
-    --issuer "$issuer" \
-    --subject "system:serviceaccount:${namespace}:${service_account}" \
-    --audiences api://AzureADTokenExchange \
-    --output none
-fi
+    --name "$credential_name" \
+    --output none 2>/dev/null; then
+    az identity federated-credential create \
+      --resource-group "$identity_resource_group" \
+      --identity-name "$identity_name" \
+      --name "$credential_name" \
+      --issuer "$issuer" \
+      --subject "system:serviceaccount:${namespace}:${service_account}" \
+      --audiences api://AzureADTokenExchange \
+      --output none
+  fi
+done
 
 key_vault_id="$(az keyvault show --name "$key_vault_name" --query id -o tsv)"
 key_vault_role_count="$(az role assignment list \
@@ -77,6 +88,18 @@ az aks update \
   --name "$aks_name" \
   --attach-acr "$acr_name" \
   --output none
+
+if ! az network alb frontend show \
+  --resource-group "$alb_resource_group" \
+  --alb-name "$alb_name" \
+  --name "$staging_frontend_name" \
+  --output none 2>/dev/null; then
+  az network alb frontend create \
+    --resource-group "$alb_resource_group" \
+    --alb-name "$alb_name" \
+    --name "$staging_frontend_name" \
+    --output none
+fi
 
 if az postgres flexible-server firewall-rule show \
   --resource-group "$postgres_resource_group" \
@@ -103,4 +126,4 @@ fi
 node scripts/set-workload-identity.mjs "$client_id"
 
 printf 'Configured workload identity client ID %s for tenant %s.\n' "$client_id" "$tenant_id"
-printf 'Review and commit the updated k8s/identity-config.yaml before deploying.\n'
+printf 'Review and commit the updated k8s/base/identity-config.yaml before deploying.\n'
