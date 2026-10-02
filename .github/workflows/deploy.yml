@@ -59,7 +59,7 @@ jobs:
       - name: Promote image through Git
         if: github.ref == 'refs/heads/main'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.DEPLOY_GITHUB_TOKEN }}
         run: |
           deployment_branch="deploy/${GITHUB_SHA}"
           node scripts/set-kustomize-image.mjs "$GITHUB_SHA"

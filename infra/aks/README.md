@@ -62,6 +62,15 @@ The script creates or reuses a scope map limited to `discovery-dojo`
 `ACR_USERNAME` and `ACR_PASSWORD` as GitHub Actions secrets without printing
 the password.
 
+The enterprise policy also prevents the workflow-provided `GITHUB_TOKEN` from
+creating pull requests. Store a fine-grained token with read/write access to
+repository contents and pull requests:
+
+```bash
+gh auth token | gh secret set DEPLOY_GITHUB_TOKEN \
+  --repo seanmck/discovery-dojo
+```
+
 On `main`, the workflow publishes an immutable image and opens a deployment PR
 that changes only `k8s/kustomization.yaml`. It squash-merges that PR so the
 repository's no-direct-push rule remains enforced.
