@@ -201,7 +201,7 @@ discovery-dojo.bravegrass-95b72740.swedencentral.azurecontainerapps.io
 
 After acceptance:
 
-1. Deploy `infra/main.bicep` with `deployContainerApp=false`.
+1. Deploy `infra/main.bicep`; `deployContainerApp` defaults to `false`.
 2. Delete the legacy Container App and managed environment.
 3. Remove the ACA-only ACR pull identity if unused.
 4. Remove PostgreSQL's broad `AllowAzureServices` rule after confirming the explicit AKS rule works and no other consumers depend on it.

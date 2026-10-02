@@ -25,7 +25,7 @@ param imageTag string = 'latest'
 param claudeModel string = 'claude-sonnet-4-5-20250929'
 
 @description('Whether to deploy the legacy Azure Container Apps compute resources')
-param deployContainerApp bool = true
+param deployContainerApp bool = false
 
 // ---- Container Registry ----
 module acr 'modules/container-registry.bicep' = {
