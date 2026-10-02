@@ -9,4 +9,3 @@ spec:
     name: letsencrypt-prod
   dnsNames:
     - dojo.seanmck.dev
-    - dojo-aks.seanmck.dev

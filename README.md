@@ -25,5 +25,5 @@ The production application is packaged by `Dockerfile` and deployed to the
   retirement.
 
 Azure Container Registry and Azure Database for PostgreSQL remain managed by
-`infra/main.bicep`; the legacy Container Apps module can be disabled with
-`deployContainerApp=false`.
+`infra/main.bicep`; the retired Container Apps module is disabled by default
+and can be restored temporarily with `deployContainerApp=true` if needed.
