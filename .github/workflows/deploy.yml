@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: discovery-dojo-production
@@ -57,11 +58,33 @@ jobs:
 
       - name: Promote image through Git
         if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          deployment_branch="deploy/${GITHUB_SHA}"
           node scripts/set-kustomize-image.mjs "$GITHUB_SHA"
+          if git diff --quiet -- k8s/kustomization.yaml; then
+            echo "Image ${GITHUB_SHA} is already promoted."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$deployment_branch"
           git add k8s/kustomization.yaml
           git commit -m "chore(deploy): promote ${GITHUB_SHA} [skip ci]"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git push --force-with-lease origin "HEAD:${deployment_branch}"
+
+          pr_url="$(gh pr list \
+            --head "$deployment_branch" \
+            --base main \
+            --state open \
+            --json url \
+            --jq '.[0].url')"
+          if [ -z "$pr_url" ]; then
+            pr_url="$(gh pr create \
+              --base main \
+              --head "$deployment_branch" \
+              --title "chore(deploy): promote ${GITHUB_SHA} [skip ci]" \
+              --body "Automated immutable image promotion for ${GITHUB_SHA}.")"
+          fi
+          gh pr merge "$pr_url" --squash --delete-branch

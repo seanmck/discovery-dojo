@@ -62,6 +62,10 @@ The script creates or reuses a scope map limited to `discovery-dojo`
 `ACR_USERNAME` and `ACR_PASSWORD` as GitHub Actions secrets without printing
 the password.
 
+On `main`, the workflow publishes an immutable image and opens a deployment PR
+that changes only `k8s/kustomization.yaml`. It squash-merges that PR so the
+repository's no-direct-push rule remains enforced.
+
 ## 5. Bootstrap Argo CD
 
 After the branch is merged to `main` and Argo CD can read the repository:
