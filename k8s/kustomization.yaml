@@ -12,6 +12,7 @@ resources:
   - service.yaml
   - hpa.yaml
   - certificate.yaml
+  - reference-grant.yaml
   - http-route.yaml
 images:
   - name: discoverydojoacr.azurecr.io/discovery-dojo

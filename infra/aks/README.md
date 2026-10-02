@@ -68,7 +68,9 @@ kubectl patch gateway playground-gateway \
   --patch '[{"op":"add","path":"/spec/listeners/1/tls/certificateRefs/-","value":{"group":"","kind":"Secret","name":"discovery-dojo-tls","namespace":"discovery-dojo"}}]'
 ```
 
-Confirm the HTTPS listener and route remain programmed before changing DNS.
+The Argo application creates a namespace-local `ReferenceGrant` that permits
+this cross-namespace Secret reference. Confirm the HTTPS listener and route
+remain programmed before changing DNS.
 
 ## 6. Validate before DNS cutover
 
