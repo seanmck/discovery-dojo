@@ -19,6 +19,14 @@ spec:
         azure.workload.identity/use: "true"
     spec:
       serviceAccountName: discovery-dojo
+      nodeSelector:
+        karpenter.sh/nodepool: apps
+        workload: apps
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: apps
+          effect: NoSchedule
       securityContext:
         fsGroup: 1001
         runAsGroup: 1001

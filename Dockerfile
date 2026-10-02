@@ -61,6 +61,7 @@ COPY --from=build /app/public ./public
 
 # Copy Prisma schema + migrations (needed for prisma migrate deploy)
 COPY --from=build /app/prisma ./prisma
+COPY --from=build /app/prisma.config.ts ./prisma.config.ts
 # Copy generated Prisma client (needed at runtime)
 COPY --from=build /app/src/generated ./src/generated
 COPY scripts/container-entrypoint.sh /app/container-entrypoint.sh
