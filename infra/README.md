@@ -111,7 +111,8 @@ Push to `main` → GitHub Actions automatically builds, pushes, migrates, and de
 
 This workflow description applies only before the AKS GitOps workflow is
 merged. After migration, GitHub Actions builds and pushes an immutable image,
-updates `k8s/kustomization.yaml`, and Argo CD deploys it.
+updates the staging overlay, validates it, and then updates the production
+overlay after approval. Argo CD deploys both environments.
 
 ## Estimated Costs (USD/month)
 

@@ -2,21 +2,16 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: discovery-dojo
 resources:
+  - ../../base
   - namespace.yaml
-  - identity-config.yaml
-  - service-account.yaml
-  - configmap.yaml
-  - secret-provider-class.yaml
-  - migration-job.yaml
-  - deployment.yaml
-  - service.yaml
-  - hpa.yaml
-  - certificate.yaml
-  - reference-grant.yaml
-  - http-route.yaml
 images:
   - name: discoverydojoacr.azurecr.io/discovery-dojo
-    newTag: 8aa85ce41cc1da73bbc607227d0ab56ad8fbe078
+    newTag: "8aa85ce41cc1da73bbc607227d0ab56ad8fbe078"
+patches:
+  - path: configmap-patch.yaml
+  - path: certificate-patch.yaml
+  - path: http-route-patch.yaml
+  - path: secret-provider-class-patch.yaml
 replacements:
   - source:
       kind: ConfigMap

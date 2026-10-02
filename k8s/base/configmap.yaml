@@ -5,7 +5,6 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
 data:
-  AUTH_URL: https://dojo.seanmck.dev
   CLAUDE_MODEL: claude-sonnet-4-5-20250929
   NODE_ENV: production
   SECRETS_STORE_PATH: /mnt/secrets-store

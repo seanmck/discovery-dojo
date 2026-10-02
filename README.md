@@ -12,17 +12,18 @@ npm run dev:full
 
 The local PostgreSQL container listens on port `5433`.
 
-## Production deployment
+## Staging and production deployment
 
-The production application is packaged by `Dockerfile` and deployed to the
-`aks-playground` cluster through GitHub Actions and Argo CD:
+The application is packaged once by `Dockerfile`, deployed to staging in the
+`aks-playground` cluster, validated, and then promoted to production:
 
 - `.github/workflows/deploy.yml` builds and pushes immutable Git SHA images.
-- `k8s/` contains the Kustomize deployment package.
-- `argocd/application.yaml` bootstraps the Argo CD application.
+- `k8s/base/` contains shared resources.
+- `k8s/overlays/staging/` deploys to `discovery-dojo-staging`.
+- `k8s/overlays/production/` deploys to `discovery-dojo`.
+- `argocd/` contains the staging and production Argo CD applications.
 - `infra/aks/README.md` documents Azure prerequisites, private repository
-  registration, Gateway TLS, DNS cutover, rollback, and Container Apps
-  retirement.
+  registration, GitHub environments, Gateway TLS, and environment secrets.
 
 Azure Container Registry and Azure Database for PostgreSQL remain managed by
 `infra/main.bicep`; the retired Container Apps module is disabled by default

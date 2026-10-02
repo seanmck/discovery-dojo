@@ -13,11 +13,12 @@ From the repository root:
 This idempotent script:
 
 - Creates the `discovery-dojo-aks` user-assigned managed identity.
-- Federates it with `system:serviceaccount:discovery-dojo:discovery-dojo`.
+- Federates it with the `discovery-dojo` service account in both the
+  `discovery-dojo` and `discovery-dojo-staging` namespaces.
 - Grants `Key Vault Secrets User` on `seanmck-kv-playground`.
 - Attaches `discoverydojoacr` to `aks-playground`.
 - Allows the AKS outbound IP to reach Azure PostgreSQL.
-- Writes the managed identity client ID to `k8s/identity-config.yaml`.
+- Writes the managed identity client ID to `k8s/base/identity-config.yaml`.
 
 Review and commit the generated client ID before deploying.
 
@@ -33,7 +34,19 @@ The script copies the existing Container Apps values without printing them:
 - `auth-secret` to `discovery-dojo-auth-secret`
 - `anthropic-api-key` to `discovery-dojo-anthropic-api-key`
 
-If optional providers are enabled, create their Key Vault secrets and add the corresponding objects to `k8s/secret-provider-class.yaml`.
+If optional providers are enabled, create their Key Vault secrets and add the
+corresponding objects to `k8s/base/secret-provider-class.yaml` for production
+and the staging patch for staging-specific values.
+
+Create separate staging secrets before bootstrapping the staging application:
+
+- `discovery-dojo-staging-database-url`
+- `discovery-dojo-staging-auth-secret`
+- `discovery-dojo-staging-anthropic-api-key`
+
+The staging database URL must target a separate database and credentials from
+production. The staging overlay reads these values from the existing
+`seanmck-kv-playground` Key Vault through the shared workload identity.
 
 ## 3. Register the private repository with Argo CD
 
@@ -71,9 +84,23 @@ gh auth token | gh secret set DEPLOY_GITHUB_TOKEN \
   --repo seanmck/discovery-dojo
 ```
 
-On `main`, the workflow publishes an immutable image and opens a deployment PR
-that changes only `k8s/kustomization.yaml`. It squash-merges that PR so the
-repository's no-direct-push rule remains enforced.
+Create `staging` and `production` GitHub environments. This private repository's
+current GitHub plan does not support required-reviewer protection rules, so the
+production approval gate is an explicit manual workflow dispatch. Optionally
+set:
+
+- `STAGING_URL` to `https://dojo-staging.seanmck.dev`
+- `PRODUCTION_URL` to `https://dojo.seanmck.dev`
+
+Keep the `NEXT_PUBLIC_*` build variables at repository scope because the same
+image is promoted through both environments.
+
+On `main`, the deployment workflow publishes one immutable image, promotes it
+through a staging deployment PR, and waits for `/api/health` to report the
+matching Git SHA. To approve production, run **Promote validated image to
+production** from `main` and supply the SHA recorded in the staging workflow
+summary. The production workflow revalidates that SHA against staging before
+opening and merging the production deployment PR.
 
 ## 5. Bootstrap Argo CD
 
@@ -81,24 +108,48 @@ After the branch is merged to `main` and Argo CD can read the repository:
 
 ```bash
 kubectl apply -f argocd/application.yaml
+kubectl apply -f argocd/staging-application.yaml
 ```
 
-Wait for the migration hook, Deployment, Certificate, and HTTPRoute to become healthy.
+Wait for both applications' migration hooks, Deployments, Certificates, and
+HTTPRoutes to become healthy.
 
 ## 6. Add the TLS certificate to the shared Gateway
 
-The shared Gateway is intentionally not owned by this repository. After `discovery-dojo-tls` is ready, add its Secret to the HTTPS listener:
+The shared Gateway is intentionally not owned by this repository. After both
+certificates are ready, add their Secrets to the HTTPS listener:
 
 ```bash
 kubectl patch gateway playground-gateway \
   --namespace gateway \
   --type json \
   --patch '[{"op":"add","path":"/spec/listeners/1/tls/certificateRefs/-","value":{"group":"","kind":"Secret","name":"discovery-dojo-tls","namespace":"discovery-dojo"}}]'
+
+kubectl patch gateway playground-gateway \
+  --namespace gateway \
+  --type json \
+  --patch '[{"op":"add","path":"/spec/listeners/1/tls/certificateRefs/-","value":{"group":"","kind":"Secret","name":"discovery-dojo-tls","namespace":"discovery-dojo-staging"}}]'
 ```
 
 The Argo application creates a namespace-local `ReferenceGrant` that permits
 this cross-namespace Secret reference. Confirm the HTTPS listener and route
 remain programmed before changing DNS.
+
+Create a DNS record for staging that points to the shared Gateway:
+
+```bash
+az network dns record-set cname set-record \
+  --resource-group seanmckdnsrg \
+  --zone-name seanmck.dev \
+  --record-set-name dojo-staging \
+  --cname hjaxdrgphxfchhbq.fz89.alb.azure.com
+```
+
+Validate staging directly:
+
+```bash
+curl https://dojo-staging.seanmck.dev/api/health
+```
 
 ## 7. Validate before DNS cutover
 

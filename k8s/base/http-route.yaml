@@ -8,7 +8,7 @@ spec:
       namespace: gateway
       sectionName: https
   hostnames:
-    - dojo.seanmck.dev
+    - replace-me.invalid
   rules:
     - matches:
         - path:

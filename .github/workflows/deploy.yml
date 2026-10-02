@@ -1,4 +1,4 @@
-name: Build and promote AKS image
+name: Build, validate, and promote AKS image
 
 on:
   push:
@@ -9,23 +9,26 @@ permissions:
   contents: write
   pull-requests: write
 
-concurrency:
-  group: discovery-dojo-production
-  cancel-in-progress: true
-
 env:
   APP_NAME: discovery-dojo
   ACR_NAME: discoverydojoacr
 
 jobs:
-  build-and-promote:
+  build:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
+    concurrency:
+      group: discovery-dojo-build-${{ github.ref }}
+      cancel-in-progress: true
+    outputs:
+      image_tag: ${{ steps.image.outputs.tag }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+
+      - name: Record immutable image tag
+        id: image
+        run: echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Login to ACR
         env:
@@ -47,6 +50,7 @@ jobs:
         run: |
           image="$ACR_NAME.azurecr.io/$APP_NAME"
           docker build \
+            --build-arg APP_VERSION="$GITHUB_SHA" \
             --build-arg NEXT_PUBLIC_ENABLE_AUDIO_MODE="$AUDIO_MODE" \
             --build-arg NEXT_PUBLIC_ENABLE_VIDEO_MODE="$VIDEO_MODE" \
             --build-arg NEXT_PUBLIC_TTS_PROVIDER="$TTS_PROVIDER" \
@@ -56,22 +60,41 @@ jobs:
             .
           docker push "$image:${GITHUB_SHA}"
 
-      - name: Promote image through Git
-        if: github.ref == 'refs/heads/main'
+  promote-staging:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL || 'https://dojo-staging.seanmck.dev' }}
+    concurrency:
+      group: discovery-dojo-staging
+      cancel-in-progress: true
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Promote image to staging through Git
         env:
           GH_TOKEN: ${{ secrets.DEPLOY_GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
         run: |
-          deployment_branch="deploy/${GITHUB_SHA}"
-          node scripts/set-kustomize-image.mjs "$GITHUB_SHA"
-          if git diff --quiet -- k8s/kustomization.yaml; then
-            echo "Image ${GITHUB_SHA} is already promoted."
+          deployment_branch="deploy/staging/${IMAGE_TAG}"
+          manifest="k8s/overlays/staging/kustomization.yaml"
+          node scripts/set-kustomize-image.mjs staging "$IMAGE_TAG"
+          if git diff --quiet -- "$manifest"; then
+            echo "Image ${IMAGE_TAG} is already promoted to staging."
             exit 0
           fi
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --create "$deployment_branch"
-          git add k8s/kustomization.yaml
-          git commit -m "chore(deploy): promote ${GITHUB_SHA} [skip ci]"
+          git add "$manifest"
+          git commit -m "chore(deploy): promote ${IMAGE_TAG} to staging [skip ci]"
           git push --force-with-lease origin "HEAD:${deployment_branch}"
 
           pr_url="$(gh pr list \
@@ -84,7 +107,65 @@ jobs:
             pr_url="$(gh pr create \
               --base main \
               --head "$deployment_branch" \
-              --title "chore(deploy): promote ${GITHUB_SHA} [skip ci]" \
-              --body "Automated immutable image promotion for ${GITHUB_SHA}.")"
+              --title "chore(deploy): promote ${IMAGE_TAG} to staging [skip ci]" \
+              --body "Automated staging promotion for immutable image ${IMAGE_TAG}.")"
           fi
           gh pr merge "$pr_url" --squash --delete-branch
+
+  validate-staging:
+    if: github.ref == 'refs/heads/main'
+    needs: [build, promote-staging]
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL || 'https://dojo-staging.seanmck.dev' }}
+    concurrency:
+      group: discovery-dojo-staging-validation
+      cancel-in-progress: true
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Confirm staging still targets this image
+        run: |
+          node scripts/check-kustomize-image.mjs \
+            staging \
+            "${{ needs.build.outputs.image_tag }}"
+
+      - name: Wait for and validate staging
+        env:
+          EXPECTED_VERSION: ${{ needs.build.outputs.image_tag }}
+          STAGING_URL: ${{ vars.STAGING_URL || 'https://dojo-staging.seanmck.dev' }}
+        run: |
+          for attempt in $(seq 1 60); do
+            response="$(curl --fail --silent --show-error \
+              "${STAGING_URL}/api/health" || true)"
+            status="$(printf '%s' "$response" | jq -r '.status // empty')"
+            version="$(printf '%s' "$response" | jq -r '.version // empty')"
+
+            if [ "$status" = "ok" ] && [ "$version" = "$EXPECTED_VERSION" ]; then
+              echo "Staging is healthy on ${EXPECTED_VERSION}."
+              exit 0
+            fi
+
+            echo "Waiting for staging rollout (${attempt}/60): ${version:-unavailable}"
+            sleep 10
+          done
+
+          echo "Staging did not become healthy on ${EXPECTED_VERSION}." >&2
+          exit 1
+
+      - name: Record promotion instructions
+        env:
+          IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+        run: |
+          {
+            echo "## Staging validation passed"
+            echo
+            echo "Validated image: \`${IMAGE_TAG}\`"
+            echo
+            echo "Run the **Promote validated image to production** workflow"
+            echo "from \`main\` with this SHA when production deployment is approved."
+          } >> "$GITHUB_STEP_SUMMARY"
