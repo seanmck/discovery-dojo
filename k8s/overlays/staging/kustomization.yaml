@@ -11,6 +11,7 @@ images:
 patches:
   - path: configmap-patch.yaml
   - path: certificate-patch.yaml
+  - path: deployment-patch.yaml
   - path: http-route-patch.yaml
   - path: hpa-patch.yaml
   - path: secret-provider-class-patch.yaml
