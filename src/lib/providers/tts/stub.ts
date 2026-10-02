@@ -2,6 +2,8 @@ import type { TextToSpeechProvider } from "../types";
 
 // Browser SpeechSynthesis stub implementation
 export class StubTTSProvider implements TextToSpeechProvider {
+  private pendingResolve: (() => void) | null = null;
+
   isSupported(): boolean {
     return typeof window !== "undefined" && "speechSynthesis" in window;
   }
@@ -10,14 +12,22 @@ export class StubTTSProvider implements TextToSpeechProvider {
     if (!this.isSupported()) return;
 
     // Cancel any ongoing speech
-    window.speechSynthesis.cancel();
+    this.stop();
 
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
+      this.pendingResolve = resolve;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 1.0;
       utterance.pitch = 1.0;
-      utterance.onend = () => resolve();
-      utterance.onerror = () => resolve();
+      const complete = () => {
+        this.pendingResolve = null;
+        resolve();
+      };
+      utterance.onend = complete;
+      utterance.onerror = () => {
+        this.pendingResolve = null;
+        reject(new Error("Browser speech playback failed"));
+      };
       window.speechSynthesis.speak(utterance);
     });
   }
@@ -26,5 +36,7 @@ export class StubTTSProvider implements TextToSpeechProvider {
     if (this.isSupported()) {
       window.speechSynthesis.cancel();
     }
+    this.pendingResolve?.();
+    this.pendingResolve = null;
   }
 }

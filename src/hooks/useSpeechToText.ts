@@ -4,13 +4,14 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { getSTTProvider } from "@/lib/providers/stt";
 import type { SpeechToTextProvider } from "@/lib/providers/types";
 
-const DEFAULT_SILENCE_TIMEOUT_MS = 1500;
+const DEFAULT_SILENCE_TIMEOUT_MS = 1000;
 
 interface UseSpeechToTextOptions {
   /** Called once per complete utterance (after silence gap). */
   onUtterance: (text: string) => void;
   /** How long to wait after the last final result before flushing (ms). */
   silenceTimeoutMs?: number;
+  onSpeechStart?: () => void;
 }
 
 interface UseSpeechToTextReturn {
@@ -26,6 +27,7 @@ interface UseSpeechToTextReturn {
 export function useSpeechToText({
   onUtterance,
   silenceTimeoutMs = DEFAULT_SILENCE_TIMEOUT_MS,
+  onSpeechStart,
 }: UseSpeechToTextOptions): UseSpeechToTextReturn {
   const [isUnmuted, setIsUnmuted] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -39,9 +41,11 @@ export function useSpeechToText({
 
   // Keep a stable ref to onUtterance so provider callbacks don't go stale
   const onUtteranceRef = useRef(onUtterance);
+  const onSpeechStartRef = useRef(onSpeechStart);
   useEffect(() => {
     onUtteranceRef.current = onUtterance;
-  }, [onUtterance]);
+    onSpeechStartRef.current = onSpeechStart;
+  }, [onSpeechStart, onUtterance]);
 
   // Lazy-init provider
   if (!providerRef.current) {
@@ -97,6 +101,7 @@ export function useSpeechToText({
         isPausedRef.current = false;
 
         await providerRef.current?.startListening({
+          onSpeechStart: () => onSpeechStartRef.current?.(),
           onFinalResult: (text: string) => {
             bufferRef.current.push(text);
             setInterimTranscript("");

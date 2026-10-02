@@ -5,6 +5,7 @@ import type { SessionMessage } from "@/types/session";
 
 interface UseInterviewOptions {
   sessionId: string;
+  initialMessages: SessionMessage[];
 }
 
 interface UseInterviewReturn {
@@ -12,92 +13,180 @@ interface UseInterviewReturn {
   isLoading: boolean;
   error: string | null;
   sendMessage: (content: string) => Promise<void>;
+  interruptResponse: () => void;
   endSession: () => Promise<void>;
   isEnding: boolean;
-  lastTtsAudio: string | null;
 }
+
+type StreamEvent =
+  | { type: "user"; message: SessionMessage }
+  | { type: "assistant_start"; message: SessionMessage }
+  | { type: "assistant_delta"; id: string; delta: string }
+  | { type: "assistant_done"; message: SessionMessage }
+  | { type: "error"; error: string };
 
 export function useInterview({
   sessionId,
+  initialMessages,
 }: UseInterviewOptions): UseInterviewReturn {
-  const [messages, setMessages] = useState<SessionMessage[]>([]);
+  const [messages, setMessages] = useState<SessionMessage[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastTtsAudio, setLastTtsAudio] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const isLoadingRef = useRef(false);
+
+  const interruptResponse = useCallback(() => {
+    abortControllerRef.current?.abort();
+  }, []);
 
   const sendMessage = useCallback(
     async (content: string) => {
-      if (isLoading) return;
+      const trimmed = content.trim();
+      if (!trimmed || isLoadingRef.current) return;
+
+      isLoadingRef.current = true;
       setIsLoading(true);
       setError(null);
 
-      // Optimistically add user message
-      const tempUserMsg: SessionMessage = {
-        id: `temp-${Date.now()}`,
+      const tempUserId = `temp-user-${crypto.randomUUID()}`;
+      const tempUserMessage: SessionMessage = {
+        id: tempUserId,
         role: "USER",
-        content,
+        content: trimmed,
         timestamp: new Date().toISOString(),
       };
-      setMessages((prev) => [...prev, tempUserMsg]);
+      setMessages((current) => [...current, tempUserMessage]);
+
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
 
       try {
-        abortControllerRef.current = new AbortController();
-        const res = await fetch(`/api/sessions/${sessionId}/message`, {
+        const response = await fetch(`/api/sessions/${sessionId}/message`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content }),
-          signal: abortControllerRef.current.signal,
+          body: JSON.stringify({ content: trimmed }),
+          signal: abortController.signal,
         });
 
-        if (!res.ok) {
-          const data = await res.json();
+        if (!response.ok || !response.body) {
+          const data = await response.json().catch(() => ({}));
           throw new Error(data.error || "Failed to send message");
         }
 
-        const data = await res.json();
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffered = "";
 
-        // Replace temp message with real one and add assistant response
-        setMessages((prev) => [
-          ...prev.filter((m) => m.id !== tempUserMsg.id),
-          data.userMessage,
-          data.assistantMessage,
-        ]);
-        setLastTtsAudio(data.ttsAudio ?? null);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Something went wrong");
-        // Remove optimistic message on error
-        setMessages((prev) => prev.filter((m) => m.id !== tempUserMsg.id));
+        const handleEvent = (event: StreamEvent) => {
+          switch (event.type) {
+            case "user":
+              setMessages((current) => [
+                ...current.filter((message) => message.id !== tempUserId),
+                event.message,
+              ]);
+              break;
+            case "assistant_start":
+              setMessages((current) => [...current, event.message]);
+              break;
+            case "assistant_delta":
+              setMessages((current) =>
+                current.map((message) =>
+                  message.id === event.id
+                    ? { ...message, content: message.content + event.delta }
+                    : message,
+                ),
+              );
+              break;
+            case "assistant_done":
+              setMessages((current) =>
+                current.map((message) =>
+                  message.id === event.message.id ? event.message : message,
+                ),
+              );
+              break;
+            case "error":
+              throw new Error(event.error);
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          buffered += decoder.decode(value, { stream: !done });
+
+          const lines = buffered.split("\n");
+          buffered = lines.pop() ?? "";
+          for (const line of lines) {
+            if (line.trim()) handleEvent(JSON.parse(line) as StreamEvent);
+          }
+
+          if (done) {
+            if (buffered.trim()) {
+              handleEvent(JSON.parse(buffered) as StreamEvent);
+            }
+            break;
+          }
+        }
+      } catch (caughtError) {
+        if (
+          caughtError instanceof DOMException &&
+          caughtError.name === "AbortError"
+        ) {
+          return;
+        }
+
+        setError(
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Something went wrong",
+        );
+        setMessages((current) =>
+          current.filter((message) => message.id !== tempUserId),
+        );
       } finally {
+        if (abortControllerRef.current === abortController) {
+          abortControllerRef.current = null;
+        }
+        isLoadingRef.current = false;
         setIsLoading(false);
       }
     },
-    [sessionId, isLoading]
+    [sessionId],
   );
 
   const endSession = useCallback(async () => {
+    interruptResponse();
     setIsEnding(true);
     setError(null);
 
     try {
-      const res = await fetch(`/api/sessions/${sessionId}/debrief`, {
+      const response = await fetch(`/api/sessions/${sessionId}/debrief`, {
         method: "POST",
       });
 
-      if (!res.ok) {
-        const data = await res.json();
+      if (!response.ok) {
+        const data = await response.json();
         throw new Error(data.error || "Failed to generate debrief");
       }
 
-      // Redirect to debrief page
       window.location.href = `/session/${sessionId}/debrief`;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to end session");
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Failed to end session",
+      );
       setIsEnding(false);
     }
-  }, [sessionId]);
+  }, [interruptResponse, sessionId]);
 
-  return { messages, isLoading, error, sendMessage, endSession, isEnding, lastTtsAudio };
+  return {
+    messages,
+    isLoading,
+    error,
+    sendMessage,
+    interruptResponse,
+    endSession,
+    isEnding,
+  };
 }

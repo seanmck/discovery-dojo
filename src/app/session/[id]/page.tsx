@@ -28,6 +28,15 @@ export default async function SessionPage({ params }: Props) {
       personaImage: true,
       startedAt: true,
       createdAt: true,
+      messages: {
+        orderBy: { timestamp: "asc" },
+        select: {
+          id: true,
+          role: true,
+          content: true,
+          timestamp: true,
+        },
+      },
     },
   });
 
@@ -59,6 +68,12 @@ export default async function SessionPage({ params }: Props) {
       personaOccupation={persona.occupation}
       personaCompany={persona.company}
       personaVoiceId={persona.voiceId}
+      initialMessages={interviewSession.messages.map((message) => ({
+        id: message.id,
+        role: message.role as "USER" | "ASSISTANT",
+        content: message.content,
+        timestamp: message.timestamp.toISOString(),
+      }))}
     />
   );
 }

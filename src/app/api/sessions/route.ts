@@ -48,9 +48,14 @@ export async function POST(request: Request) {
     );
     const persona = await generateStructuredResponse<Persona>(system, user, personaSchema, {
       maxTokens: 4096,
+      workload: "persona",
+      effort: "medium",
     });
 
-    // Create interview session immediately (don't wait for portrait)
+    const greeting = `Hi, I'm ${persona.name}. I'm ${persona.occupation} at ${persona.company}. What did you want to chat about?`;
+
+    // Create the session with a persisted greeting so voice interviews begin
+    // like a conversation instead of waiting for the interviewer to speak first.
     const interviewSession = await prisma.interviewSession.create({
       data: {
         userId: session.user.id,
@@ -60,6 +65,12 @@ export async function POST(request: Request) {
         status: "ACTIVE",
         persona: JSON.parse(JSON.stringify(persona)),
         startedAt: new Date(),
+        messages: {
+          create: {
+            role: "ASSISTANT",
+            content: greeting,
+          },
+        },
       },
     });
 
