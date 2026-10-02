@@ -15,7 +15,7 @@ resources:
   - http-route.yaml
 images:
   - name: discoverydojoacr.azurecr.io/discovery-dojo
-    newTag: 7d3f9d4025bf483ce34fdec9fee41948ef468b30
+    newTag: 144327d0b3445bea147489e6705774ff8986636a
 replacements:
   - source:
       kind: ConfigMap
