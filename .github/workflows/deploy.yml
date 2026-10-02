@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  id-token: write
 
 concurrency:
   group: discovery-dojo-production
@@ -27,15 +26,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Login to Azure
-        uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
       - name: Login to ACR
-        run: az acr login --name "$ACR_NAME"
+        env:
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          printf '%s' "$ACR_PASSWORD" |
+            docker login "$ACR_NAME.azurecr.io" \
+              --username "$ACR_USERNAME" \
+              --password-stdin
 
       - name: Build and push immutable image
         env:
@@ -57,6 +56,7 @@ jobs:
           docker push "$image:${GITHUB_SHA}"
 
       - name: Promote image through Git
+        if: github.ref == 'refs/heads/main'
         run: |
           node scripts/set-kustomize-image.mjs "$GITHUB_SHA"
           git config user.name "github-actions[bot]"
