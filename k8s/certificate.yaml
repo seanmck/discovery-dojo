@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: discovery-dojo-tls
+spec:
+  secretName: discovery-dojo-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+  dnsNames:
+    - dojo.seanmck.dev
+    - dojo-aks.seanmck.dev

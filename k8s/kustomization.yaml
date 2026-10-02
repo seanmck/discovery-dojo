@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: discovery-dojo
+resources:
+  - namespace.yaml
+  - identity-config.yaml
+  - service-account.yaml
+  - configmap.yaml
+  - secret-provider-class.yaml
+  - migration-job.yaml
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - certificate.yaml
+  - reference-grant.yaml
+  - http-route.yaml
+images:
+  - name: discoverydojoacr.azurecr.io/discovery-dojo
+    newTag: 582b6c4ef05476dfa074457b3e80ef0aebb98e05
+replacements:
+  - source:
+      kind: ConfigMap
+      name: discovery-dojo-identity
+      fieldPath: data.client-id
+    targets:
+      - select:
+          kind: ServiceAccount
+          name: discovery-dojo
+        fieldPaths:
+          - metadata.annotations.[azure.workload.identity/client-id]
+      - select:
+          kind: SecretProviderClass
+          name: discovery-dojo-keyvault
+        fieldPaths:
+          - spec.parameters.clientID

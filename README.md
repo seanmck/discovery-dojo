@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Discovery Dojo
 
-## Getting Started
+Discovery Dojo is an AI-powered customer discovery interview simulator built
+with Next.js, Prisma, PostgreSQL, Auth.js, and Claude.
 
-First, run the development server:
+## Development
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env
+npm run dev:full
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The local PostgreSQL container listens on port `5433`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Production deployment
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The production application is packaged by `Dockerfile` and deployed to the
+`aks-playground` cluster through GitHub Actions and Argo CD:
 
-## Learn More
+- `.github/workflows/deploy.yml` builds and pushes immutable Git SHA images.
+- `k8s/` contains the Kustomize deployment package.
+- `argocd/application.yaml` bootstraps the Argo CD application.
+- `infra/aks/README.md` documents Azure prerequisites, private repository
+  registration, Gateway TLS, DNS cutover, rollback, and Container Apps
+  retirement.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Azure Container Registry and Azure Database for PostgreSQL remain managed by
+`infra/main.bicep`; the legacy Container Apps module can be disabled with
+`deployContainerApp=false`.
