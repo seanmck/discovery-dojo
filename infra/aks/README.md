@@ -47,7 +47,22 @@ key and store its private half in Argo CD without printing it:
 Rerunning the script rotates the deploy key and replaces the Argo CD repository
 Secret.
 
-## 4. Bootstrap Argo CD
+## 4. Configure GitHub Actions registry access
+
+The Microsoft Entra tenant requires GitHub enterprise claims that are not
+present on tokens from this personal repository, so the image workflow uses an
+ACR repository-scoped token instead of Azure OIDC.
+
+```bash
+./infra/aks/configure-github-actions.sh
+```
+
+The script creates or reuses a scope map limited to `discovery-dojo`
+`content/read` and `content/write`, rotates the token password, and stores
+`ACR_USERNAME` and `ACR_PASSWORD` as GitHub Actions secrets without printing
+the password.
+
+## 5. Bootstrap Argo CD
 
 After the branch is merged to `main` and Argo CD can read the repository:
 
@@ -57,7 +72,7 @@ kubectl apply -f argocd/application.yaml
 
 Wait for the migration hook, Deployment, Certificate, and HTTPRoute to become healthy.
 
-## 5. Add the TLS certificate to the shared Gateway
+## 6. Add the TLS certificate to the shared Gateway
 
 The shared Gateway is intentionally not owned by this repository. After `discovery-dojo-tls` is ready, add its Secret to the HTTPS listener:
 
@@ -72,7 +87,7 @@ The Argo application creates a namespace-local `ReferenceGrant` that permits
 this cross-namespace Secret reference. Confirm the HTTPS listener and route
 remain programmed before changing DNS.
 
-## 6. Validate before DNS cutover
+## 7. Validate before DNS cutover
 
 Create the temporary validation record:
 
@@ -92,7 +107,7 @@ curl https://dojo-aks.seanmck.dev/api/health
 
 Exercise registration, login, session creation, messaging, and debrief generation against the Gateway endpoint.
 
-## 7. Cut over DNS
+## 8. Cut over DNS
 
 The active Container Apps custom-domain binding wins for
 `dojo.seanmck.dev` even when a client connects directly to the Gateway IP.
@@ -169,7 +184,7 @@ The rollback Container Apps hostname is:
 discovery-dojo.bravegrass-95b72740.swedencentral.azurecontainerapps.io
 ```
 
-## 8. Retire Container Apps
+## 9. Retire Container Apps
 
 After acceptance:
 
