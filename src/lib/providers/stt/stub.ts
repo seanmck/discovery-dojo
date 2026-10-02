@@ -88,7 +88,7 @@ export class StubSTTProvider implements SpeechToTextProvider {
     const rec = new SpeechRecognitionCtor();
     rec.continuous = true;
     rec.interimResults = true;
-    rec.lang = "en-US";
+    rec.lang = navigator.language || "en-US";
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     rec.onresult = (event: any) => {
@@ -97,12 +97,14 @@ export class StubSTTProvider implements SpeechToTextProvider {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
         if (result.isFinal) {
+          this.callbacks?.onSpeechStart?.();
           this.callbacks?.onFinalResult(result[0].transcript);
         } else {
           interim += result[0].transcript;
         }
       }
       if (interim) {
+        this.callbacks?.onSpeechStart?.();
         this.callbacks?.onInterimResult?.(interim);
       }
     };

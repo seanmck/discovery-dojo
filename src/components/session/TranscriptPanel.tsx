@@ -100,7 +100,15 @@ export function TranscriptPanel({
                   : "bg-muted"
               }`}
             >
-              <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+              {message.content ? (
+                <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+              ) : (
+                <div className="flex gap-1 py-1" aria-label="Thinking">
+                  <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/40 [animation-delay:0ms]" />
+                  <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/40 [animation-delay:150ms]" />
+                  <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/40 [animation-delay:300ms]" />
+                </div>
+              )}
               <p
                 className={`mt-1 text-xs ${
                   message.role === "USER"
@@ -117,7 +125,7 @@ export function TranscriptPanel({
           </div>
         ))}
 
-        {isLoading && (
+        {isLoading && messages.at(-1)?.role !== "ASSISTANT" && (
           <div className="flex justify-start animate-fade-in">
             <Avatar className="mr-2 mt-1 shrink-0">
               {personaImageUrl && (

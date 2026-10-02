@@ -1,148 +1,185 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { generateConversationResponse } from "@/lib/claude/client";
+import { streamConversationResponse } from "@/lib/claude/client";
 import { buildConversationSystemPrompt } from "@/lib/claude/conversation-prompt";
-import { getOpenAIClient } from "@/lib/openai/client";
 import type { Persona, Difficulty } from "@/types/session";
 import { z } from "zod";
 
-const TTS_VOICES = new Set([
-  "alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer",
-]);
+const messageSchema = z.object({
+  content: z.string().trim().min(1, "Message cannot be empty"),
+});
 
-async function generateTtsAudio(
-  text: string,
-  voice: string | undefined,
-): Promise<string | null> {
-  try {
-    const openai = getOpenAIClient();
-    if (!openai) return null;
+type StreamEvent =
+  | { type: "user"; message: SerializedMessage }
+  | { type: "assistant_start"; message: SerializedMessage }
+  | { type: "assistant_delta"; id: string; delta: string }
+  | { type: "assistant_done"; message: SerializedMessage }
+  | { type: "error"; error: string };
 
-    const resolvedVoice = voice && TTS_VOICES.has(voice) ? voice : "coral";
-    const response = await openai.audio.speech.create({
-      model: "tts-1",
-      voice: resolvedVoice as "coral",
-      input: text,
-      response_format: "mp3",
-    });
-
-    const arrayBuffer = await response.arrayBuffer();
-    return Buffer.from(arrayBuffer).toString("base64");
-  } catch (err) {
-    console.error("[TTS prefetch] failed:", err);
-    return null;
-  }
+interface SerializedMessage {
+  id: string;
+  role: "USER" | "ASSISTANT";
+  content: string;
+  timestamp: string;
 }
 
-const messageSchema = z.object({
-  content: z.string().min(1, "Message cannot be empty"),
-});
+function serializeMessage(message: {
+  id: string;
+  role: string;
+  content: string;
+  timestamp: Date;
+}): SerializedMessage {
+  return {
+    id: message.id,
+    role: message.role as "USER" | "ASSISTANT",
+    content: message.content,
+    timestamp: message.timestamp.toISOString(),
+  };
+}
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-    const { id } = await params;
-    const body = await request.json();
-    const parsed = messageSchema.safeParse(body);
-
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid input", details: parsed.error.flatten() },
-        { status: 400 }
-      );
-    }
-
-    // Get session with existing messages
-    const interviewSession = await prisma.interviewSession.findUnique({
-      where: { id, userId: session.user.id },
-      include: { messages: { orderBy: { timestamp: "asc" } } },
-    });
-
-    if (!interviewSession) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    }
-
-    if (interviewSession.status !== "ACTIVE") {
-      return NextResponse.json(
-        { error: "Session is not active" },
-        { status: 400 }
-      );
-    }
-
-    const persona = interviewSession.persona as unknown as Persona;
-    const difficulty = interviewSession.difficulty as Difficulty;
-
-    // Save user message
-    const userMessage = await prisma.message.create({
-      data: {
-        sessionId: id,
-        role: "USER",
-        content: parsed.data.content,
-      },
-    });
-
-    // Build conversation history for Claude
-    const conversationHistory = [
-      ...interviewSession.messages.map((m) => ({
-        role: m.role === "USER" ? ("user" as const) : ("assistant" as const),
-        content: m.content,
-      })),
-      { role: "user" as const, content: parsed.data.content },
-    ];
-
-    // Get Claude's in-character response
-    const systemPrompt = buildConversationSystemPrompt(persona, difficulty);
-    const aiResponseText = await generateConversationResponse(
-      systemPrompt,
-      conversationHistory
-    );
-
-    // Save assistant message and pre-generate TTS audio in parallel.
-    // This eliminates the gap between transcript display and audio playback:
-    // the client receives ready-to-play audio alongside the message text.
-    const wantsTts =
-      (interviewSession.mode === "AUDIO" || interviewSession.mode === "VIDEO") &&
-      !!getOpenAIClient();
-
-    const [assistantMessage, ttsAudio] = await Promise.all([
-      prisma.message.create({
-        data: {
-          sessionId: id,
-          role: "ASSISTANT",
-          content: aiResponseText,
-        },
-      }),
-      wantsTts ? generateTtsAudio(aiResponseText, persona.voiceId) : null,
-    ]);
-
-    return NextResponse.json({
-      userMessage: {
-        id: userMessage.id,
-        role: userMessage.role,
-        content: userMessage.content,
-        timestamp: userMessage.timestamp.toISOString(),
-      },
-      assistantMessage: {
-        id: assistantMessage.id,
-        role: assistantMessage.role,
-        content: assistantMessage.content,
-        timestamp: assistantMessage.timestamp.toISOString(),
-      },
-      ...(ttsAudio && { ttsAudio }),
-    });
-  } catch (error) {
-    console.error("Message error:", error);
+  const { id } = await params;
+  const parsed = messageSchema.safeParse(await request.json());
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "Failed to process message" },
-      { status: 500 }
+      { error: "Invalid input", details: parsed.error.flatten() },
+      { status: 400 },
     );
   }
+
+  const interviewSession = await prisma.interviewSession.findUnique({
+    where: { id, userId: session.user.id },
+    include: { messages: { orderBy: { timestamp: "asc" } } },
+  });
+
+  if (!interviewSession) {
+    return NextResponse.json({ error: "Session not found" }, { status: 404 });
+  }
+
+  if (interviewSession.status !== "ACTIVE") {
+    return NextResponse.json(
+      { error: "Session is not active" },
+      { status: 400 },
+    );
+  }
+
+  const userMessage = await prisma.message.create({
+    data: {
+      sessionId: id,
+      role: "USER",
+      content: parsed.data.content,
+    },
+  });
+
+  const assistantMessage = await prisma.message.create({
+    data: {
+      sessionId: id,
+      role: "ASSISTANT",
+      content: "",
+    },
+  });
+
+  const persona = interviewSession.persona as unknown as Persona;
+  const difficulty = interviewSession.difficulty as Difficulty;
+  const conversationHistory = [
+    ...interviewSession.messages.map((message) => ({
+      role:
+        message.role === "USER"
+          ? ("user" as const)
+          : ("assistant" as const),
+      content: message.content,
+    })),
+    { role: "user" as const, content: parsed.data.content },
+  ];
+
+  const encoder = new TextEncoder();
+  const encodeEvent = (event: StreamEvent) =>
+    encoder.encode(`${JSON.stringify(event)}\n`);
+
+  const responseStream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let responseText = "";
+      let streamClosed = false;
+
+      const close = () => {
+        if (streamClosed) return;
+        streamClosed = true;
+        controller.close();
+      };
+
+      const enqueue = (event: StreamEvent) => {
+        if (!streamClosed) controller.enqueue(encodeEvent(event));
+      };
+
+      enqueue({ type: "user", message: serializeMessage(userMessage) });
+      enqueue({
+        type: "assistant_start",
+        message: serializeMessage(assistantMessage),
+      });
+
+      try {
+        const claudeStream = streamConversationResponse(
+          buildConversationSystemPrompt(persona, difficulty),
+          conversationHistory,
+          request.signal,
+        );
+
+        claudeStream.on("text", (delta) => {
+          responseText += delta;
+          enqueue({
+            type: "assistant_delta",
+            id: assistantMessage.id,
+            delta,
+          });
+        });
+
+        await claudeStream.done();
+
+        const savedMessage = await prisma.message.update({
+          where: { id: assistantMessage.id },
+          data: { content: responseText.trim() },
+        });
+
+        enqueue({
+          type: "assistant_done",
+          message: serializeMessage(savedMessage),
+        });
+      } catch (error) {
+        if (responseText.trim()) {
+          await prisma.message.update({
+            where: { id: assistantMessage.id },
+            data: { content: responseText.trim() },
+          });
+        } else {
+          await prisma.message.delete({
+            where: { id: assistantMessage.id },
+          });
+        }
+
+        if (!request.signal.aborted) {
+          console.error("Message stream error:", error);
+          enqueue({ type: "error", error: "Failed to process message" });
+        }
+      } finally {
+        close();
+      }
+    },
+  });
+
+  return new Response(responseStream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

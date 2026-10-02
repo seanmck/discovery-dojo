@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useInterview } from "@/hooks/useInterview";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
+import { useVoicePlayback } from "@/hooks/useVoicePlayback";
 import { TranscriptPanel } from "./TranscriptPanel";
 import { InterviewControls } from "./InterviewControls";
 import { Timer } from "./Timer";
@@ -12,10 +13,9 @@ import { AvatarView } from "./AvatarView";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { getTTSProvider } from "@/lib/providers/tts";
 import { getAvatarProvider } from "@/lib/providers/avatar";
 import type { AvatarProvider } from "@/lib/providers/types";
-import type { Mode } from "@/types/session";
+import type { Mode, SessionMessage } from "@/types/session";
 
 interface InterviewViewProps {
   sessionId: string;
@@ -28,12 +28,12 @@ interface InterviewViewProps {
   personaOccupation: string;
   personaCompany: string;
   personaVoiceId?: string;
+  initialMessages: SessionMessage[];
 }
 
 export function InterviewView({
   sessionId,
   difficulty,
-  contextSeed,
   startedAt,
   mode,
   personaImageUrl: initialPersonaImageUrl,
@@ -41,29 +41,79 @@ export function InterviewView({
   personaOccupation,
   personaCompany,
   personaVoiceId,
+  initialMessages,
 }: InterviewViewProps) {
-  const { messages, isLoading, error, sendMessage, endSession, isEnding, lastTtsAudio } =
-    useInterview({ sessionId });
-  const [personaImageUrl, setPersonaImageUrl] = useState(initialPersonaImageUrl);
-  const { isRecording, analyserNode, startRecording, stopRecording } =
-    useAudioRecorder();
-  const [isSpeaking, setIsSpeaking] = useState(false);
+  const {
+    messages,
+    isLoading,
+    error,
+    sendMessage,
+    interruptResponse,
+    endSession,
+    isEnding,
+  } = useInterview({ sessionId, initialMessages });
+  const [personaImageUrl, setPersonaImageUrl] = useState(
+    initialPersonaImageUrl,
+  );
   const [avatarStream, setAvatarStream] = useState<MediaStream | null>(null);
-  const avatarRef = useRef<AvatarProvider | null>(null);
-  const avatarReadyRef = useRef(false);
+  const [avatarProvider] = useState<AvatarProvider | null>(() =>
+    mode === "VIDEO" ? getAvatarProvider() : null,
+  );
+  const [avatarInitialized, setAvatarInitialized] = useState(false);
+  const [avatarReady, setAvatarReady] = useState(false);
+  const [avatarSpeaking, setAvatarSpeaking] = useState(false);
+  const [wasInterrupted, setWasInterrupted] = useState(false);
+  const pendingUtteranceRef = useRef("");
+  const interruptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Message queue: holds utterances that arrive while isLoading is true
-  const messageQueueRef = useRef<string[]>([]);
+  const isAudioMode = mode === "AUDIO" || mode === "VIDEO";
+  const isVideoMode = mode === "VIDEO";
+
+  const {
+    isSpeaking: ttsSpeaking,
+    error: playbackError,
+    stop: stopVoicePlayback,
+  } = useVoicePlayback({
+    enabled: isAudioMode,
+    messages,
+    isGenerating: isLoading,
+    personaVoiceId,
+    avatarProvider,
+    avatarInitialized,
+    avatarReady,
+    playInitialMessage: initialMessages.length === 1,
+  });
+  const isSpeaking = avatarSpeaking || ttsSpeaking;
+
+  const handleInterruption = useCallback(() => {
+    if (!isSpeaking && !isLoading) return;
+
+    stopVoicePlayback();
+    interruptResponse();
+    setWasInterrupted(true);
+    if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
+    interruptTimerRef.current = setTimeout(() => {
+      setWasInterrupted(false);
+    }, 1200);
+  }, [
+    interruptResponse,
+    isLoading,
+    isSpeaking,
+    stopVoicePlayback,
+  ]);
 
   const handleUtterance = useCallback(
     (text: string) => {
       if (isLoading) {
-        messageQueueRef.current.push(text);
-      } else {
-        sendMessage(text);
+        pendingUtteranceRef.current = [pendingUtteranceRef.current, text]
+          .filter(Boolean)
+          .join(" ");
+        handleInterruption();
+        return;
       }
+      void sendMessage(text);
     },
-    [isLoading, sendMessage],
+    [handleInterruption, isLoading, sendMessage],
   );
 
   const {
@@ -73,69 +123,79 @@ export function InterviewView({
     resume,
     interimTranscript,
     error: sttError,
-  } = useSpeechToText({ onUtterance: handleUtterance });
+  } = useSpeechToText({
+    onUtterance: handleUtterance,
+    onSpeechStart: handleInterruption,
+  });
 
-  // Drain the message queue when isLoading becomes false
+  const {
+    isRecording,
+    analyserNode,
+    startRecording,
+    stopRecording,
+    error: microphoneError,
+  } = useAudioRecorder({
+    detectVoiceActivity: isSpeaking && isUnmuted,
+    onVoiceActivity: handleInterruption,
+  });
+
   useEffect(() => {
-    if (!isLoading && messageQueueRef.current.length > 0) {
-      const next = messageQueueRef.current.shift()!;
-      sendMessage(next);
-    }
+    if (isLoading || !pendingUtteranceRef.current) return;
+    const pendingUtterance = pendingUtteranceRef.current;
+    pendingUtteranceRef.current = "";
+    void sendMessage(pendingUtterance);
   }, [isLoading, sendMessage]);
 
-  // Poll for portrait if it wasn't ready at page load
   useEffect(() => {
     if (personaImageUrl) return;
     const url = `/api/sessions/${sessionId}/persona-image`;
     let cancelled = false;
     const poll = async () => {
-      for (let i = 0; i < 15 && !cancelled; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
+      for (let attempt = 0; attempt < 15 && !cancelled; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
         if (cancelled) break;
-        const res = await fetch(url, { method: "HEAD" });
-        if (res.ok) {
+        const response = await fetch(url, { method: "HEAD" });
+        if (response.ok) {
           setPersonaImageUrl(url);
           return;
         }
       }
     };
-    poll();
-    return () => { cancelled = true; };
+    void poll();
+    return () => {
+      cancelled = true;
+    };
   }, [personaImageUrl, sessionId]);
 
-  const isAudioMode = mode === "AUDIO" || mode === "VIDEO";
-  const isVideoMode = mode === "VIDEO";
-
-  // Initialize LiveAvatar for VIDEO mode.
-  // If initialization fails the provider degrades silently — avatarReadyRef
-  // stays false and we fall back to browser TTS + static image.
   useEffect(() => {
     if (!isVideoMode) return;
 
-    const avatar = getAvatarProvider();
-    avatarRef.current = avatar;
+    if (!avatarProvider) return;
 
-    avatar
+    const provider = avatarProvider;
+    provider
       .initialize({
-        onStreamReady: (stream) => setAvatarStream(stream),
-        onSpeakingChange: setIsSpeaking,
+        onStreamReady: setAvatarStream,
+        onSpeakingChange: setAvatarSpeaking,
       })
       .then(() => {
-        avatarReadyRef.current = avatar.isSupported();
+        setAvatarReady(provider.isSupported());
+        setAvatarInitialized(true);
       })
       .catch(() => {
-        avatarReadyRef.current = false;
+        setAvatarReady(false);
+        setAvatarInitialized(true);
       });
 
     return () => {
-      avatar.disconnect();
-      avatarRef.current = null;
-      avatarReadyRef.current = false;
+      provider.disconnect();
+      setAvatarInitialized(false);
+      setAvatarReady(false);
+      setAvatarSpeaking(false);
       setAvatarStream(null);
     };
-  }, [isVideoMode]);
+  }, [avatarProvider, isVideoMode]);
 
-  // Echo suppression: pause listening while AI speaks, resume when done
   useEffect(() => {
     if (!isAudioMode || !isUnmuted) return;
     if (isSpeaking) {
@@ -143,60 +203,42 @@ export function InterviewView({
     } else {
       resume();
     }
-  }, [isSpeaking, isAudioMode, isUnmuted, pause, resume]);
+  }, [isAudioMode, isSpeaking, isUnmuted, pause, resume]);
 
-  // Speak the latest assistant message.
-  // VIDEO mode with live avatar: send text to LiveAvatar (it handles voice + lip sync).
-  // AUDIO mode or degraded VIDEO: fall back to browser TTS.
-  //
-  // Depend on the last assistant message ID — not the messages array — so
-  // the effect only re-fires when a genuinely new message arrives instead
-  // of on every array-reference change (which would stop + restart audio).
-  const lastAssistantMsg = messages.findLast((m) => m.role === "ASSISTANT");
-  const lastAssistantMsgId = lastAssistantMsg?.id ?? null;
-
-  useEffect(() => {
-    if (!isAudioMode || !lastAssistantMsg) return;
-
-    if (avatarReadyRef.current && avatarRef.current) {
-      avatarRef.current.speak(lastAssistantMsg.content);
-      return;
-    }
-
-    const tts = getTTSProvider();
-    if (!tts.isSupported()) return;
-
-    setIsSpeaking(true);
-
-    if (lastTtsAudio && tts.speakFromBase64) {
-      // Play server-prefetched audio — no network round-trip
-      tts.speakFromBase64(lastTtsAudio).then(() => setIsSpeaking(false));
-    } else {
-      // Fallback: fetch TTS on demand
-      tts.speak(lastAssistantMsg.content, personaVoiceId).then(() => setIsSpeaking(false));
-    }
-
-    return () => {
-      tts.stop();
-      setIsSpeaking(false);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastAssistantMsgId, isAudioMode]);
+  useEffect(
+    () => () => {
+      if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
+    },
+    [],
+  );
 
   const handleMicToggle = useCallback(async () => {
     if (!isUnmuted) {
-      // About to unmute — start audio recorder for visualization
-      await startRecording();
+      const microphoneReady = await startRecording();
+      if (!microphoneReady) return;
     } else {
-      // About to mute — stop recorder
       stopRecording();
     }
     await toggleMute();
-  }, [isUnmuted, toggleMute, startRecording, stopRecording]);
+  }, [isUnmuted, startRecording, stopRecording, toggleMute]);
+
+  const voiceStatus = wasInterrupted
+    ? "Interrupted"
+    : isSpeaking
+      ? "Speaking"
+      : interimTranscript
+        ? "Listening to you"
+        : isLoading
+          ? "Thinking"
+          : isUnmuted
+            ? "Listening"
+            : "Microphone off";
+
+  const visibleError =
+    error || sttError || microphoneError || playbackError;
 
   return (
     <div className="relative flex h-[calc(100vh-4rem)] flex-col">
-      {/* Header bar */}
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-3">
           {!isAudioMode && (
@@ -206,12 +248,21 @@ export function InterviewView({
                   <AvatarImage src={personaImageUrl} alt={personaName} />
                 )}
                 <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                  {personaName.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2)}
+                  {personaName
+                    .split(" ")
+                    .map((word) => word[0])
+                    .join("")
+                    .toUpperCase()
+                    .slice(0, 2)}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
-                <p className="text-sm font-medium leading-tight">{personaName}</p>
-                <p className="text-xs text-muted-foreground truncate">{personaOccupation} at {personaCompany}</p>
+                <p className="text-sm font-medium leading-tight">
+                  {personaName}
+                </p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {personaOccupation} at {personaCompany}
+                </p>
               </div>
             </>
           )}
@@ -221,16 +272,14 @@ export function InterviewView({
         <Timer startedAt={startedAt} />
       </div>
 
-      {/* Error display */}
-      {(error || sttError) && (
+      {visibleError && (
         <div className="px-4 pt-2">
           <Alert variant="destructive">
-            <AlertDescription>{error || sttError}</AlertDescription>
+            <AlertDescription>{visibleError}</AlertDescription>
           </Alert>
         </div>
       )}
 
-      {/* Avatar + Audio visualizer for voice modes */}
       {isAudioMode && (
         <div className="flex items-center justify-center gap-6 border-b px-4 py-4">
           <AvatarView
@@ -248,30 +297,32 @@ export function InterviewView({
         </div>
       )}
 
-      {/* Interim transcript indicator */}
       {isAudioMode && interimTranscript && (
-        <div className="px-4 py-1.5 text-xs text-muted-foreground italic border-b bg-muted/30">
+        <div className="border-b bg-muted/30 px-4 py-1.5 text-xs italic text-muted-foreground">
           {interimTranscript}...
         </div>
       )}
 
-      {/* Scoring overlay */}
       {isEnding && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm animate-fade-in">
           <div className="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
           <p className="text-lg font-medium">Analyzing your interview...</p>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="mt-1 text-sm text-muted-foreground">
             Scoring across 6 dimensions — this may take a moment
           </p>
         </div>
       )}
 
-      {/* Transcript area */}
       <div className="flex-1 overflow-hidden">
-        <TranscriptPanel messages={messages} isLoading={isLoading} personaImageUrl={personaImageUrl} personaName={personaName} onSendMessage={sendMessage} />
+        <TranscriptPanel
+          messages={messages}
+          isLoading={isLoading}
+          personaImageUrl={personaImageUrl}
+          personaName={personaName}
+          onSendMessage={sendMessage}
+        />
       </div>
 
-      {/* Controls */}
       <InterviewControls
         onSendMessage={sendMessage}
         onEndSession={endSession}
@@ -280,6 +331,7 @@ export function InterviewView({
         isAudioMode={isAudioMode}
         isUnmuted={isUnmuted}
         isSpeaking={isSpeaking}
+        voiceStatus={voiceStatus}
         onMicToggle={handleMicToggle}
       />
     </div>

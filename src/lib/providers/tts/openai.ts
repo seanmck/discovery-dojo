@@ -6,6 +6,7 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
   private abortController: AbortController | null = null;
   private objectUrl: string | null = null;
   private degraded = false;
+  private pendingResolve: (() => void) | null = null;
 
   constructor(voice: string = "coral") {
     this.voice = voice;
@@ -38,46 +39,40 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
 
     if (res.status === 503) {
       this.degraded = true;
-      return;
+      throw new Error("Voice playback is not configured");
     }
 
     if (!res.ok) {
-      console.error(`[TTS] API returned ${res.status}`);
-      return;
+      throw new Error(`Voice playback failed (${res.status})`);
     }
 
     const blob = await res.blob();
     this.objectUrl = URL.createObjectURL(blob);
     this.audio = new Audio(this.objectUrl);
 
-    return new Promise<void>((resolve) => {
-      const cleanup = () => {
+    return new Promise<void>((resolve, reject) => {
+      this.pendingResolve = resolve;
+      const cleanup = (playbackError?: Error) => {
         this.revokeUrl();
         this.audio = null;
-        resolve();
+        this.pendingResolve = null;
+        if (playbackError) {
+          reject(playbackError);
+        } else {
+          resolve();
+        }
       };
 
-      this.audio!.onended = cleanup;
-      this.audio!.onerror = cleanup;
-      this.audio!.play().catch(cleanup);
-    });
-  }
-
-  async speakFromBase64(base64: string): Promise<void> {
-    if (!this.isSupported()) return;
-    this.stop();
-
-    this.audio = new Audio(`data:audio/mpeg;base64,${base64}`);
-
-    return new Promise<void>((resolve) => {
-      const cleanup = () => {
-        this.audio = null;
-        resolve();
-      };
-
-      this.audio!.onended = cleanup;
-      this.audio!.onerror = cleanup;
-      this.audio!.play().catch(cleanup);
+      this.audio!.onended = () => cleanup();
+      this.audio!.onerror = () =>
+        cleanup(new Error("Voice playback failed in this browser"));
+      this.audio!.play().catch(() =>
+        cleanup(
+          new Error(
+            "Audio playback was blocked. Interact with the page and try again.",
+          ),
+        ),
+      );
     });
   }
 
@@ -95,6 +90,8 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
     }
 
     this.revokeUrl();
+    this.pendingResolve?.();
+    this.pendingResolve = null;
   }
 
   private revokeUrl(): void {

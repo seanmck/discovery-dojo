@@ -52,7 +52,10 @@ export async function POST(
     const { system, user } = buildScoringPrompt(persona, transcript);
     const scoringResult = await generateStructuredResponse<
       Omit<ScorecardData, "id">
-    >(system, user, scorecardSchema);
+    >(system, user, scorecardSchema, {
+      workload: "scoring",
+      effort: "medium",
+    });
 
     // Save scorecard
     const scorecard = await prisma.scorecard.create({

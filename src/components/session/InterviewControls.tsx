@@ -14,6 +14,7 @@ interface InterviewControlsProps {
   isAudioMode?: boolean;
   isUnmuted?: boolean;
   isSpeaking?: boolean;
+  voiceStatus?: string;
   onMicToggle?: () => void;
 }
 
@@ -26,6 +27,7 @@ export function InterviewControls({
   isAudioMode,
   isUnmuted,
   isSpeaking,
+  voiceStatus,
   onMicToggle,
 }: InterviewControlsProps) {
   const [input, setInput] = useState("");
@@ -47,6 +49,27 @@ export function InterviewControls({
 
   return (
     <div className="border-t bg-background p-4">
+      {isAudioMode && voiceStatus && (
+        <div
+          className="mb-2 flex items-center gap-2 text-xs text-muted-foreground"
+          role="status"
+          aria-live="polite"
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${
+              isSpeaking
+                ? "animate-pulse bg-primary"
+                : isUnmuted
+                  ? "bg-emerald-500"
+                  : "bg-muted-foreground/40"
+            }`}
+          />
+          {voiceStatus}
+          {isSpeaking && isUnmuted && (
+            <span className="ml-auto">Start speaking to interrupt</span>
+          )}
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="flex gap-2">
         {/* Mic button for audio mode */}
         {isAudioMode && onMicToggle && (
@@ -59,7 +82,7 @@ export function InterviewControls({
             title={isUnmuted ? "Mute microphone" : "Unmute microphone"}
             className={`shrink-0 ${
               isUnmuted ? "ring-2 ring-destructive/30" : ""
-            } ${isUnmuted && isSpeaking ? "opacity-50" : ""}`}
+            }`}
           >
             {isUnmuted ? (
               <Mic className="h-4 w-4" />
