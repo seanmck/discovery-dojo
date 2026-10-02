@@ -25,7 +25,7 @@ spec:
         - name: migrate
           image: discoverydojoacr.azurecr.io/discovery-dojo
           imagePullPolicy: IfNotPresent
-          command:
+          args:
             - npm
             - run
             - db:deploy
