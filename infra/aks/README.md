@@ -37,14 +37,15 @@ If optional providers are enabled, create their Key Vault secrets and add the co
 
 ## 3. Register the private repository with Argo CD
 
-The repository is private. Reuse the existing GitHub credential currently
-stored in Argo CD without printing it:
+The repository is private. Create a repository-scoped, read-only GitHub deploy
+key and store its private half in Argo CD without printing it:
 
 ```bash
 ./infra/aks/register-argocd-repository.sh
 ```
 
-The current credential must have access to `seanmck/discovery-dojo`.
+Rerunning the script rotates the deploy key and replaces the Argo CD repository
+Secret.
 
 ## 4. Bootstrap Argo CD
 

@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/seanmck/discovery-dojo
+    repoURL: git@github.com:seanmck/discovery-dojo.git
     targetRevision: main
     path: k8s
   destination:
