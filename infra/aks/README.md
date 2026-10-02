@@ -94,13 +94,76 @@ Exercise registration, login, session creation, messaging, and debrief generatio
 
 ## 7. Cut over DNS
 
-Reduce the existing CNAME TTL before the maintenance window, then change `dojo.seanmck.dev` from the Container Apps hostname to:
+The active Container Apps custom-domain binding wins for
+`dojo.seanmck.dev` even when a client connects directly to the Gateway IP.
+The cutover therefore includes both DNS and hostname unbinding.
+
+First capture the rollback certificate ID and lower the existing DNS TTL:
+
+```bash
+az containerapp hostname list \
+  --resource-group discovery-dojo-rg \
+  --name discovery-dojo \
+  --query "[?name=='dojo.seanmck.dev'].certificateId | [0]" \
+  -o tsv
+
+az network dns record-set cname update \
+  --resource-group seanmckdnsrg \
+  --zone-name seanmck.dev \
+  --name dojo \
+  --set TTL=300
+```
+
+Wait at least the previous TTL of 3600 seconds before proceeding so clients do
+not retain the old Container Apps destination.
+
+Change `dojo.seanmck.dev` to the Gateway:
+
+```bash
+az network dns record-set cname set-record \
+  --resource-group seanmckdnsrg \
+  --zone-name seanmck.dev \
+  --record-set-name dojo \
+  --cname hjaxdrgphxfchhbq.fz89.alb.azure.com \
+  --ttl 300
+```
+
+Then remove the hostname from Container Apps so Azure routes that SNI hostname
+to Application Gateway for Containers:
+
+```bash
+az containerapp hostname delete \
+  --resource-group discovery-dojo-rg \
+  --name discovery-dojo \
+  --hostname dojo.seanmck.dev \
+  --yes
+```
+
+The target Gateway hostname is:
 
 ```text
 hjaxdrgphxfchhbq.fz89.alb.azure.com
 ```
 
-Retain Container Apps during the validation window. Roll back by restoring the previous CNAME:
+Retain Container Apps during the validation window. To roll back, restore the
+CNAME and rebind the saved managed certificate:
+
+```bash
+az network dns record-set cname set-record \
+  --resource-group seanmckdnsrg \
+  --zone-name seanmck.dev \
+  --record-set-name dojo \
+  --cname discovery-dojo.bravegrass-95b72740.swedencentral.azurecontainerapps.io \
+  --ttl 300
+
+az containerapp hostname bind \
+  --resource-group discovery-dojo-rg \
+  --name discovery-dojo \
+  --hostname dojo.seanmck.dev \
+  --certificate '<SAVED_CERTIFICATE_ID>'
+```
+
+The rollback Container Apps hostname is:
 
 ```text
 discovery-dojo.bravegrass-95b72740.swedencentral.azurecontainerapps.io
