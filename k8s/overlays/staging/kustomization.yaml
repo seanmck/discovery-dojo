@@ -7,7 +7,7 @@ resources:
   - gateway.yaml
 images:
   - name: discoverydojoacr.azurecr.io/discovery-dojo
-    newTag: "f7442ae53fc97597241ad3a55564432ec1c106c8"
+    newTag: "e12077f8384441d32b957537b573d550e294c300"
 patches:
   - path: configmap-patch.yaml
   - path: certificate-patch.yaml
