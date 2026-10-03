@@ -94,7 +94,7 @@ export function TranscriptPanel({
               </Avatar>
             )}
             <div
-              className={`max-w-[80%] rounded-lg px-4 py-3 ${
+              className={`max-w-[85%] rounded-lg px-4 py-3 sm:max-w-2xl ${
                 message.role === "USER"
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted"
@@ -133,7 +133,7 @@ export function TranscriptPanel({
               )}
               <AvatarFallback>{initials}</AvatarFallback>
             </Avatar>
-            <div className="max-w-[80%] rounded-lg bg-muted px-4 py-3 shadow-sm">
+            <div className="max-w-[85%] rounded-lg bg-muted px-4 py-3 shadow-sm sm:max-w-2xl">
               <div className="flex gap-1">
                 <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/40 [animation-delay:0ms]" />
                 <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/40 [animation-delay:150ms]" />
