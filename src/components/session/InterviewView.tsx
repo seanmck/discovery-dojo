@@ -151,13 +151,23 @@ export function InterviewView({
     const url = `/api/sessions/${sessionId}/persona-image`;
     let cancelled = false;
     const poll = async () => {
-      for (let attempt = 0; attempt < 15 && !cancelled; attempt += 1) {
+      for (let attempt = 0; attempt < 60 && !cancelled; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 2000));
         if (cancelled) break;
-        const response = await fetch(url, { method: "HEAD" });
+        const response = await fetch(url, {
+          method: "HEAD",
+          cache: "no-store",
+        });
         if (response.ok) {
-          setPersonaImageUrl(url);
+          setPersonaImageUrl(`${url}?v=${Date.now()}`);
           return;
+        }
+        if (attempt === 14) {
+          const generationResponse = await fetch(url, { method: "POST" });
+          if (generationResponse.ok) {
+            setPersonaImageUrl(`${url}?v=${Date.now()}`);
+            return;
+          }
         }
       }
     };
@@ -238,7 +248,8 @@ export function InterviewView({
     error || sttError || microphoneError || playbackError;
 
   return (
-    <div className="relative flex h-[calc(100vh-4rem)] flex-col">
+    <div className="h-[calc(100vh-4rem)] bg-muted/20 sm:px-4 lg:px-6">
+      <div className="relative mx-auto flex h-full w-full max-w-5xl flex-col bg-background sm:border-x">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-3">
           {!isAudioMode && (
@@ -334,6 +345,7 @@ export function InterviewView({
         voiceStatus={voiceStatus}
         onMicToggle={handleMicToggle}
       />
+      </div>
     </div>
   );
 }

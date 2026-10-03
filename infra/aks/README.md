@@ -36,15 +36,18 @@ The script copies the existing Container Apps values without printing them:
 - `auth-secret` to `discovery-dojo-auth-secret`
 - `anthropic-api-key` to `discovery-dojo-anthropic-api-key`
 
-If optional providers are enabled, create their Key Vault secrets and add the
-corresponding objects to `k8s/base/secret-provider-class.yaml` for production
-and the staging patch for staging-specific values.
+Store the portrait-generation credential as
+`discovery-dojo-openai-api-key`. If other optional providers are enabled,
+create their Key Vault secrets and add the corresponding objects to
+`k8s/base/secret-provider-class.yaml` for production and the staging patch for
+staging-specific values.
 
 Create separate staging secrets before bootstrapping the staging application:
 
 - `discovery-dojo-staging-database-url`
 - `discovery-dojo-staging-auth-secret`
 - `discovery-dojo-staging-anthropic-api-key`
+- `discovery-dojo-staging-openai-api-key`
 
 The staging database URL must target a separate database and credentials from
 production. The staging overlay reads these values from the existing
