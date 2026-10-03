@@ -1,6 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
-
-export const personaSchema: Anthropic.Tool["input_schema"] = {
+export const personaSchema = {
   type: "object" as const,
   properties: {
     name: { type: "string" },
@@ -35,7 +33,7 @@ export const personaSchema: Anthropic.Tool["input_schema"] = {
     "communicationStyle",
     "voiceId",
   ],
-};
+} as const;
 
 const dimensionScoreSchema = {
   type: "object" as const,
@@ -45,9 +43,9 @@ const dimensionScoreSchema = {
     explanation: { type: "string" },
   },
   required: ["score", "evidence", "explanation"],
-};
+} as const;
 
-export const scorecardSchema: Anthropic.Tool["input_schema"] = {
+export const scorecardSchema = {
   type: "object" as const,
   properties: {
     overallScore: { type: "number" },
@@ -107,4 +105,4 @@ export const scorecardSchema: Anthropic.Tool["input_schema"] = {
     "highlightedMoments",
     "personaReveal",
   ],
-};
+} as const;
