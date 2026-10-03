@@ -1,6 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
 
 type ClaudeWorkload = "conversation" | "persona" | "scoring";
+type StructuredOutputSchema = Parameters<typeof jsonSchemaOutputFormat>[0];
 
 const DEFAULT_MODEL = "claude-sonnet-5-5";
 
@@ -27,14 +29,14 @@ if (process.env.NODE_ENV !== "production") globalForClaude.claude = claude;
 export async function generateStructuredResponse<T>(
   systemPrompt: string,
   userMessage: string,
-  schema: Anthropic.Tool["input_schema"],
+  schema: StructuredOutputSchema,
   options?: {
     maxTokens?: number;
     workload?: Exclude<ClaudeWorkload, "conversation">;
     effort?: "low" | "medium" | "high";
   }
 ): Promise<T> {
-  const response = await claude.messages.create({
+  const response = await claude.messages.parse({
     model: getModel(options?.workload ?? "persona"),
     max_tokens: options?.maxTokens ?? 16384,
     system: [
@@ -45,23 +47,17 @@ export async function generateStructuredResponse<T>(
       },
     ],
     messages: [{ role: "user", content: userMessage }],
-    output_config: { effort: options?.effort ?? "medium" },
-    tools: [
-      {
-        name: "structured_output",
-        description: "Return the structured result",
-        input_schema: schema,
-      },
-    ],
-    tool_choice: { type: "tool", name: "structured_output" },
+    output_config: {
+      effort: options?.effort ?? "medium",
+      format: jsonSchemaOutputFormat(schema),
+    },
   });
 
-  const toolBlock = response.content.find((b) => b.type === "tool_use");
-  if (!toolBlock || toolBlock.type !== "tool_use") {
-    throw new Error("No tool use block in response");
+  if (response.parsed_output === null) {
+    throw new Error("No structured output in response");
   }
 
-  return toolBlock.input as T;
+  return response.parsed_output as T;
 }
 
 export function streamConversationResponse(
