@@ -42,17 +42,14 @@ jobs:
 
       - name: Build and push immutable image
         env:
-          TTS_PROVIDER: ${{ vars.NEXT_PUBLIC_TTS_PROVIDER || 'stub' }}
-          TTS_VOICE: ${{ vars.NEXT_PUBLIC_TTS_VOICE || 'coral' }}
           AVATAR_PROVIDER: ${{ vars.NEXT_PUBLIC_AVATAR_PROVIDER || 'stub' }}
         run: |
           image="$ACR_NAME.azurecr.io/$APP_NAME"
-          # ENABLE_AUDIO_MODE / ENABLE_VIDEO_MODE are runtime ConfigMap flags,
-          # not build args — see k8s/overlays/*/configmap-patch.yaml.
+          # ENABLE_AUDIO_MODE / ENABLE_VIDEO_MODE and TTS_PROVIDER / TTS_VOICE are
+          # runtime ConfigMap flags, not build args — see
+          # k8s/overlays/*/configmap-patch.yaml.
           docker build \
             --build-arg APP_VERSION="$GITHUB_SHA" \
-            --build-arg NEXT_PUBLIC_TTS_PROVIDER="$TTS_PROVIDER" \
-            --build-arg NEXT_PUBLIC_TTS_VOICE="$TTS_VOICE" \
             --build-arg NEXT_PUBLIC_AVATAR_PROVIDER="$AVATAR_PROVIDER" \
             --tag "$image:${GITHUB_SHA}" \
             .

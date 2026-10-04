@@ -12,3 +12,6 @@ data:
   # Runtime mode feature flags — overridden per environment. Off by default.
   ENABLE_AUDIO_MODE: "false"
   ENABLE_VIDEO_MODE: "false"
+  # Runtime TTS selection — overridden per environment. Browser stub by default.
+  TTS_PROVIDER: stub
+  TTS_VOICE: coral

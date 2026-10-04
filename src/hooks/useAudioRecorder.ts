@@ -73,10 +73,23 @@ export function useAudioRecorder({
       source.connect(analyser);
       setAnalyserNode(analyser);
 
+      // Barge-in tuning. Voice-activity detection runs while the persona is
+      // speaking so the user can interrupt — but the persona's own audio leaks
+      // back through the speakers and would otherwise interrupt itself. To tell
+      // a real interruption from echo we measure the echo level during playback
+      // and require the mic to clear it by a solid margin, sustained well beyond
+      // a single syllable of echo.
       const samples = new Uint8Array(analyser.fftSize);
-      let noiseFloor = 0.008;
+      let noiseFloor = 0.008; // ambient level, adapted while mic is idle
+      let echoLevel = 0.02; // playback echo level, adapted while persona speaks
       let voiceStartedAt: number | null = null;
+      let detectingSince: number | null = null;
       let triggered = false;
+
+      const CALIBRATION_MS = 300; // settle echoLevel before any barge-in can fire
+      const SUSTAIN_MS = 650; // user must stay above threshold this long to interrupt
+      const ABS_MIN = 0.05; // hard floor — quiet echo can never qualify
+      const ECHO_MARGIN = 1.9; // required headroom above the measured echo level
 
       const monitor = () => {
         analyser.getByteTimeDomainData(samples);
@@ -90,18 +103,31 @@ export function useAudioRecorder({
         if (!detectVoiceActivityRef.current) {
           noiseFloor = noiseFloor * 0.95 + rms * 0.05;
           voiceStartedAt = null;
+          detectingSince = null;
           triggered = false;
+          echoLevel = Math.max(noiseFloor, 0.02);
         } else {
-          const threshold = Math.max(0.025, noiseFloor * 2.5);
-          if (rms >= threshold) {
+          detectingSince ??= performance.now();
+          const calibrating =
+            performance.now() - detectingSince < CALIBRATION_MS;
+          const threshold = Math.max(
+            ABS_MIN,
+            echoLevel * ECHO_MARGIN,
+            noiseFloor * 3,
+          );
+
+          if (calibrating || rms < threshold) {
+            // Below the barge-in threshold: this is echo, not the user. Track it
+            // so the threshold rides above the persona's current volume.
+            echoLevel = echoLevel * 0.9 + rms * 0.1;
+            voiceStartedAt = null;
+            if (rms < threshold * 0.65) triggered = false;
+          } else {
             voiceStartedAt ??= performance.now();
-            if (!triggered && performance.now() - voiceStartedAt >= 220) {
+            if (!triggered && performance.now() - voiceStartedAt >= SUSTAIN_MS) {
               triggered = true;
               onVoiceActivityRef.current?.();
             }
-          } else {
-            voiceStartedAt = null;
-            if (rms < threshold * 0.65) triggered = false;
           }
         }
 

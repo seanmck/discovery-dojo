@@ -10,6 +10,9 @@ interface UseVoicePlaybackOptions {
   messages: SessionMessage[];
   isGenerating: boolean;
   personaVoiceId?: string;
+  /** TTS provider + default voice, resolved at runtime on the server. */
+  ttsProvider?: string;
+  ttsVoice?: string;
   avatarProvider: AvatarProvider | null;
   avatarInitialized: boolean;
   avatarReady: boolean;
@@ -29,6 +32,8 @@ export function useVoicePlayback({
   messages,
   isGenerating,
   personaVoiceId,
+  ttsProvider,
+  ttsVoice,
   avatarProvider,
   avatarInitialized,
   avatarReady,
@@ -49,10 +54,10 @@ export function useVoicePlayback({
     generationRef.current += 1;
     pendingTextRef.current = "";
     queuedItemsRef.current = 0;
-    getTTSProvider().stop();
+    getTTSProvider(ttsProvider, ttsVoice).stop();
     avatarProvider?.stop();
     setIsSpeaking(false);
-  }, [avatarProvider]);
+  }, [avatarProvider, ttsProvider, ttsVoice]);
 
   const enqueue = useCallback(
     (text: string) => {
@@ -66,7 +71,7 @@ export function useVoicePlayback({
       queueRef.current = queueRef.current
         .then(async () => {
           if (generation !== generationRef.current) return;
-          const provider = getTTSProvider();
+          const provider = getTTSProvider(ttsProvider, ttsVoice);
           if (!provider.isSupported()) return;
           await provider.speak(chunk, personaVoiceId);
         })
@@ -87,7 +92,7 @@ export function useVoicePlayback({
           }
         });
     },
-    [personaVoiceId],
+    [personaVoiceId, ttsProvider, ttsVoice],
   );
 
   useEffect(() => {
