@@ -4,3 +4,5 @@ metadata:
   name: discovery-dojo-config
 data:
   AUTH_URL: https://dojo-staging.seanmck.dev
+  # Voice mode enabled in staging only (production inherits base default "false").
+  ENABLE_AUDIO_MODE: "true"
