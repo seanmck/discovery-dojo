@@ -68,6 +68,8 @@ export default async function SessionPage({ params }: Props) {
       personaOccupation={persona.occupation}
       personaCompany={persona.company}
       personaVoiceId={persona.voiceId}
+      ttsProvider={process.env.TTS_PROVIDER}
+      ttsVoice={process.env.TTS_VOICE}
       initialMessages={interviewSession.messages.map((message) => ({
         id: message.id,
         role: message.role as "USER" | "ASSISTANT",

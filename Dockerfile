@@ -13,15 +13,11 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 # NEXT_PUBLIC_ vars must be set at build time to be inlined into client JS.
-# ENABLE_AUDIO_MODE / ENABLE_VIDEO_MODE are intentionally NOT here — they are
-# plain runtime env vars (set via the k8s ConfigMap) so they can be toggled
-# per environment without rebuilding the image.
-ARG NEXT_PUBLIC_TTS_PROVIDER=stub
-ARG NEXT_PUBLIC_TTS_VOICE=coral
+# ENABLE_AUDIO_MODE / ENABLE_VIDEO_MODE and TTS_PROVIDER / TTS_VOICE are
+# intentionally NOT here — they are plain runtime env vars (set via the k8s
+# ConfigMap) so they can be toggled per environment without rebuilding the image.
 ARG NEXT_PUBLIC_AVATAR_PROVIDER=stub
 ARG APP_VERSION=development
-ENV NEXT_PUBLIC_TTS_PROVIDER=$NEXT_PUBLIC_TTS_PROVIDER
-ENV NEXT_PUBLIC_TTS_VOICE=$NEXT_PUBLIC_TTS_VOICE
 ENV NEXT_PUBLIC_AVATAR_PROVIDER=$NEXT_PUBLIC_AVATAR_PROVIDER
 ENV APP_VERSION=$APP_VERSION
 
@@ -32,16 +28,12 @@ RUN npm run build
 FROM node:22-alpine AS runner
 WORKDIR /app
 
-ARG NEXT_PUBLIC_TTS_PROVIDER=stub
-ARG NEXT_PUBLIC_TTS_VOICE=coral
 ARG NEXT_PUBLIC_AVATAR_PROVIDER=stub
 ARG APP_VERSION=development
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
-ENV NEXT_PUBLIC_TTS_PROVIDER=$NEXT_PUBLIC_TTS_PROVIDER
-ENV NEXT_PUBLIC_TTS_VOICE=$NEXT_PUBLIC_TTS_VOICE
 ENV NEXT_PUBLIC_AVATAR_PROVIDER=$NEXT_PUBLIC_AVATAR_PROVIDER
 ENV APP_VERSION=$APP_VERSION
 
