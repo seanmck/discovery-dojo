@@ -41,10 +41,10 @@ const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; d
   },
 ];
 
-const modes: { value: Mode; label: string; description: string; enabled: boolean }[] = [
-  { value: "TEXT", label: "Text Chat", description: "Type your questions", enabled: true },
-  { value: "AUDIO", label: "Voice", description: "Speak your questions", enabled: process.env.NEXT_PUBLIC_ENABLE_AUDIO_MODE === "true" },
-  { value: "VIDEO", label: "Video Avatar", description: "Live video conversation", enabled: process.env.NEXT_PUBLIC_ENABLE_VIDEO_MODE === "true" },
+const baseModes: { value: Mode; label: string; description: string }[] = [
+  { value: "TEXT", label: "Text Chat", description: "Type your questions" },
+  { value: "AUDIO", label: "Voice", description: "Speak your questions" },
+  { value: "VIDEO", label: "Video Avatar", description: "Live video conversation" },
 ];
 
 const loadingMessages = [
@@ -54,8 +54,18 @@ const loadingMessages = [
   "Preparing interview...",
 ];
 
-export function SetupForm() {
+interface SetupFormProps {
+  /** Mode availability resolved at runtime on the server and passed down. */
+  audioEnabled?: boolean;
+  videoEnabled?: boolean;
+}
+
+export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupFormProps) {
   const router = useRouter();
+  const modes = baseModes.map((m) => ({
+    ...m,
+    enabled: m.value === "AUDIO" ? audioEnabled : m.value === "VIDEO" ? videoEnabled : true,
+  }));
   const [contextSeed, setContextSeed] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty>("REALISTIC");
   const [mode, setMode] = useState<Mode>("TEXT");

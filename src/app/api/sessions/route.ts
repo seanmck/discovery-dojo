@@ -34,10 +34,10 @@ export async function POST(request: Request) {
     const { contextSeed, difficulty, mode } = parsed.data;
 
     // Reject disabled modes
-    if (mode === "AUDIO" && process.env.NEXT_PUBLIC_ENABLE_AUDIO_MODE !== "true") {
+    if (mode === "AUDIO" && process.env.ENABLE_AUDIO_MODE !== "true") {
       return NextResponse.json({ error: "Audio mode is not enabled" }, { status: 400 });
     }
-    if (mode === "VIDEO" && process.env.NEXT_PUBLIC_ENABLE_VIDEO_MODE !== "true") {
+    if (mode === "VIDEO" && process.env.ENABLE_VIDEO_MODE !== "true") {
       return NextResponse.json({ error: "Video mode is not enabled" }, { status: 400 });
     }
 

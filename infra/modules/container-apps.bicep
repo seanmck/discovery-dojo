@@ -87,8 +87,8 @@ resource containerApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'CLAUDE_MODEL', value: claudeModel }
             { name: 'AUTH_URL', value: 'https://${appName}.${environment.properties.defaultDomain}' }
             { name: 'NODE_ENV', value: 'production' }
-            { name: 'NEXT_PUBLIC_ENABLE_AUDIO_MODE', value: 'false' }
-            { name: 'NEXT_PUBLIC_ENABLE_VIDEO_MODE', value: 'false' }
+            { name: 'ENABLE_AUDIO_MODE', value: 'false' }
+            { name: 'ENABLE_VIDEO_MODE', value: 'false' }
           ]
           probes: [
             {
