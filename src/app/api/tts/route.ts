@@ -3,11 +3,13 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { getOpenAIClient } from "@/lib/openai/client";
 
-const TTS_VOICES = ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"] as const;
+const TTS_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar"] as const;
 
 const requestSchema = z.object({
   text: z.string().min(1).max(4096),
   voice: z.enum(TTS_VOICES).optional().default("coral"),
+  // Per-persona delivery direction, layered over the global base (TTS_INSTRUCTIONS).
+  instructions: z.string().max(2000).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -37,7 +39,12 @@ export async function POST(req: NextRequest) {
   // can be retuned without a rebuild. gpt-4o-mini-tts honors `instructions`;
   // tts-1 / tts-1-hd ignore it (so we only send it when present).
   const model = process.env.TTS_MODEL || "gpt-4o-mini-tts";
-  const instructions = process.env.TTS_INSTRUCTIONS?.trim() || undefined;
+  // Global base framing/pacing (ConfigMap) + this persona's disposition/emotion.
+  const baseInstructions = process.env.TTS_INSTRUCTIONS?.trim();
+  const personaInstructions = parsed.data.instructions?.trim();
+  const instructions =
+    [baseInstructions, personaInstructions].filter(Boolean).join("\n\n") ||
+    undefined;
 
   try {
     const response = await openai.audio.speech.create({

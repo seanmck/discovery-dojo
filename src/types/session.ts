@@ -17,6 +17,9 @@ export interface Persona {
   backgroundDetails: string;
   communicationStyle: string;
   voiceId: string;
+  /** Per-persona TTS delivery direction (disposition + emotion). Optional:
+   *  personas created before this field exists won't have it. */
+  voiceInstructions?: string;
 }
 
 export interface SessionMessage {

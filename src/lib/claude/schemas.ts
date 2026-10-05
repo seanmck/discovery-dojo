@@ -15,10 +15,16 @@ export const personaSchema = {
     communicationStyle: { type: "string" },
     voiceId: {
       type: "string",
-      // Restricted to the neutral / professional-sounding voices. The warmer,
-      // more theatrical voices (coral, fable, nova, shimmer) read as "smooth
-      // radio DJ" and are distracting for a technical customer conversation.
-      enum: ["alloy", "ash", "echo", "onyx", "sage"],
+      // Full OpenAI voice set (13) — the base timbre. Delivery/tone (how warm or
+      // matter-of-fact it sounds) is steered via instructions on gpt-4o-mini-tts,
+      // so personas can use any voice for variety. marin/cedar are OpenAI's
+      // recommended highest-quality voices for this model.
+      enum: ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar"],
+    },
+    // Per-persona delivery direction for gpt-4o-mini-tts: disposition + emotional
+    // coloring. Layered over the global base framing/pacing in TTS_INSTRUCTIONS.
+    voiceInstructions: {
+      type: "string",
     },
   },
   required: [
@@ -35,6 +41,7 @@ export const personaSchema = {
     "backgroundDetails",
     "communicationStyle",
     "voiceId",
+    "voiceInstructions",
   ],
 } as const;
 

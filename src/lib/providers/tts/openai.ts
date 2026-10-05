@@ -19,7 +19,11 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
   }
 
   /** Fetch + decode the audio without playing it. Safe to call concurrently. */
-  async prepare(text: string, voice?: string): Promise<PreparedSpeech> {
+  async prepare(
+    text: string,
+    voice?: string,
+    instructions?: string,
+  ): Promise<PreparedSpeech> {
     if (!this.isSupported()) return { url: null };
 
     const controller = new AbortController();
@@ -29,7 +33,11 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, voice: voice ?? this.voice }),
+        body: JSON.stringify({
+          text,
+          voice: voice ?? this.voice,
+          ...(instructions ? { instructions } : {}),
+        }),
         signal: controller.signal,
       });
 
@@ -87,9 +95,13 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
     });
   }
 
-  async speak(text: string, voice?: string): Promise<void> {
+  async speak(
+    text: string,
+    voice?: string,
+    instructions?: string,
+  ): Promise<void> {
     if (!this.isSupported()) return;
-    const prepared = await this.prepare(text, voice);
+    const prepared = await this.prepare(text, voice, instructions);
     await this.playPrepared(prepared);
   }
 
