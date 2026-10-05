@@ -33,12 +33,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Model + delivery style are runtime-configurable (k8s ConfigMap) so the tone
+  // can be retuned without a rebuild. gpt-4o-mini-tts honors `instructions`;
+  // tts-1 / tts-1-hd ignore it (so we only send it when present).
+  const model = process.env.TTS_MODEL || "gpt-4o-mini-tts";
+  const instructions = process.env.TTS_INSTRUCTIONS?.trim() || undefined;
+
   try {
     const response = await openai.audio.speech.create({
-      model: "tts-1",
+      model,
       voice: parsed.data.voice,
       input: parsed.data.text,
       response_format: "mp3",
+      ...(instructions ? { instructions } : {}),
     });
 
     // Pipe the OpenAI response body through a TransformStream so

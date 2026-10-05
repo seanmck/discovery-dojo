@@ -64,16 +64,37 @@ export function useVoicePlayback({
       const chunk = text.trim();
       if (!chunk) return;
 
+      const provider = getTTSProvider(ttsProvider, ttsVoice);
+      if (!provider.isSupported()) return;
+
       const generation = generationRef.current;
       queuedItemsRef.current += 1;
       setIsSpeaking(true);
 
+      // Start synthesizing this sentence NOW, in parallel with whatever is
+      // currently playing, so its audio is ready the moment its turn comes up —
+      // this removes the dead air between sentences. Wrapped so a synthesis
+      // failure never becomes an unhandled rejection; it's re-thrown at playback
+      // time and handled by the .catch below.
+      const preparation =
+        provider.prepare && provider.playPrepared
+          ? provider.prepare(chunk, personaVoiceId).then(
+              (prepared) => ({ ok: true as const, prepared }),
+              (error) => ({ ok: false as const, error }),
+            )
+          : null;
+
       queueRef.current = queueRef.current
         .then(async () => {
           if (generation !== generationRef.current) return;
-          const provider = getTTSProvider(ttsProvider, ttsVoice);
-          if (!provider.isSupported()) return;
-          await provider.speak(chunk, personaVoiceId);
+          if (preparation) {
+            const result = await preparation;
+            if (generation !== generationRef.current) return;
+            if (!result.ok) throw result.error;
+            await provider.playPrepared!(result.prepared);
+          } else {
+            await provider.speak(chunk, personaVoiceId);
+          }
         })
         .catch((caughtError) => {
           setError(

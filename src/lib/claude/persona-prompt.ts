@@ -67,7 +67,7 @@ Field guidance:
 - contradictions: subtle inconsistencies in their viewpoint
 - backgroundDetails: additional context about their work environment, team, recent changes
 - communicationStyle: how they talk — formal/casual, verbose/terse, emotional/analytical
-- voiceId: pick the voice that best fits this persona's age, personality, and communication style`;
+- voiceId: pick a plain, professional-sounding voice suited to a business/customer conversation that fits the persona's age and gender — avoid overly warm, breathy, or theatrical delivery`;
 
   return { system, user };
 }

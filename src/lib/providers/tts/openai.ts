@@ -1,12 +1,14 @@
-import type { TextToSpeechProvider } from "../types";
+import type { PreparedSpeech, TextToSpeechProvider } from "../types";
 
 export class OpenAITTSProvider implements TextToSpeechProvider {
   private voice: string;
   private audio: HTMLAudioElement | null = null;
-  private abortController: AbortController | null = null;
-  private objectUrl: string | null = null;
   private degraded = false;
   private pendingResolve: (() => void) | null = null;
+  // Multiple syntheses can be in flight at once (we prefetch upcoming
+  // sentences while the current one plays), so track them as sets.
+  private inflight = new Set<AbortController>();
+  private urls = new Set<string>();
 
   constructor(voice: string = "coral") {
     this.voice = voice;
@@ -16,45 +18,54 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
     return !this.degraded && typeof window !== "undefined";
   }
 
-  async speak(text: string, voice?: string): Promise<void> {
-    if (!this.isSupported()) return;
+  /** Fetch + decode the audio without playing it. Safe to call concurrently. */
+  async prepare(text: string, voice?: string): Promise<PreparedSpeech> {
+    if (!this.isSupported()) return { url: null };
 
-    // Stop any in-progress speech
-    this.stop();
+    const controller = new AbortController();
+    this.inflight.add(controller);
 
-    this.abortController = new AbortController();
-
-    let res: Response;
     try {
-      res = await fetch("/api/tts", {
+      const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, voice: voice ?? this.voice }),
-        signal: this.abortController.signal,
+        signal: controller.signal,
       });
+
+      if (res.status === 503) {
+        this.degraded = true;
+        throw new Error("Voice playback is not configured");
+      }
+      if (!res.ok) {
+        throw new Error(`Voice playback failed (${res.status})`);
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      this.urls.add(url);
+      return { url };
     } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return { url: null };
+      }
       throw err;
+    } finally {
+      this.inflight.delete(controller);
     }
+  }
 
-    if (res.status === 503) {
-      this.degraded = true;
-      throw new Error("Voice playback is not configured");
-    }
-
-    if (!res.ok) {
-      throw new Error(`Voice playback failed (${res.status})`);
-    }
-
-    const blob = await res.blob();
-    this.objectUrl = URL.createObjectURL(blob);
-    this.audio = new Audio(this.objectUrl);
+  playPrepared(prepared: PreparedSpeech): Promise<void> {
+    if (!prepared?.url) return Promise.resolve();
+    const url = prepared.url;
+    const audio = new Audio(url);
+    this.audio = audio;
 
     return new Promise<void>((resolve, reject) => {
       this.pendingResolve = resolve;
       const cleanup = (playbackError?: Error) => {
-        this.revokeUrl();
-        this.audio = null;
+        this.revokeUrl(url);
+        if (this.audio === audio) this.audio = null;
         this.pendingResolve = null;
         if (playbackError) {
           reject(playbackError);
@@ -63,10 +74,10 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
         }
       };
 
-      this.audio!.onended = () => cleanup();
-      this.audio!.onerror = () =>
+      audio.onended = () => cleanup();
+      audio.onerror = () =>
         cleanup(new Error("Voice playback failed in this browser"));
-      this.audio!.play().catch(() =>
+      audio.play().catch(() =>
         cleanup(
           new Error(
             "Audio playback was blocked. Interact with the page and try again.",
@@ -76,11 +87,15 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
     });
   }
 
+  async speak(text: string, voice?: string): Promise<void> {
+    if (!this.isSupported()) return;
+    const prepared = await this.prepare(text, voice);
+    await this.playPrepared(prepared);
+  }
+
   stop(): void {
-    if (this.abortController) {
-      this.abortController.abort();
-      this.abortController = null;
-    }
+    for (const controller of this.inflight) controller.abort();
+    this.inflight.clear();
 
     if (this.audio) {
       this.audio.pause();
@@ -89,15 +104,17 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
       this.audio = null;
     }
 
-    this.revokeUrl();
+    for (const url of this.urls) URL.revokeObjectURL(url);
+    this.urls.clear();
+
     this.pendingResolve?.();
     this.pendingResolve = null;
   }
 
-  private revokeUrl(): void {
-    if (this.objectUrl) {
-      URL.revokeObjectURL(this.objectUrl);
-      this.objectUrl = null;
+  private revokeUrl(url: string): void {
+    if (this.urls.has(url)) {
+      URL.revokeObjectURL(url);
+      this.urls.delete(url);
     }
   }
 }
