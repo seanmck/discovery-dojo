@@ -14,8 +14,21 @@ export interface SpeechToTextProvider {
   isSupported(): boolean;
 }
 
+/** Opaque handle to audio that has been synthesized but not yet played. */
+export interface PreparedSpeech {
+  url: string | null;
+}
+
 export interface TextToSpeechProvider {
   speak(text: string, voice?: string): Promise<void>;
+  /**
+   * Synthesize audio ahead of time without playing it, so the caller can
+   * prefetch the next sentence while the current one is still playing and
+   * avoid gaps between sentences. Optional — providers that synthesize on
+   * playback (e.g. the browser stub) omit it and callers fall back to speak().
+   */
+  prepare?(text: string, voice?: string): Promise<PreparedSpeech>;
+  playPrepared?(prepared: PreparedSpeech): Promise<void>;
   stop(): void;
   isSupported(): boolean;
 }

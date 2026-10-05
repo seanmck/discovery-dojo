@@ -15,3 +15,10 @@ data:
   # Runtime TTS selection — overridden per environment. Browser stub by default.
   TTS_PROVIDER: stub
   TTS_VOICE: coral
+  # OpenAI TTS model + delivery style (gpt-4o-mini-tts honors instructions).
+  # Tunable without a rebuild — edit and roll the deployment to pick up changes.
+  TTS_MODEL: gpt-4o-mini-tts
+  TTS_INSTRUCTIONS: >-
+    Speak like a busy professional being interviewed by a vendor: a natural,
+    conversational pace, plain and matter-of-fact. Not performative, soothing,
+    or theatrical.

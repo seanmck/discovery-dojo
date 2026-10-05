@@ -15,7 +15,10 @@ export const personaSchema = {
     communicationStyle: { type: "string" },
     voiceId: {
       type: "string",
-      enum: ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"],
+      // Restricted to the neutral / professional-sounding voices. The warmer,
+      // more theatrical voices (coral, fable, nova, shimmer) read as "smooth
+      // radio DJ" and are distracting for a technical customer conversation.
+      enum: ["alloy", "ash", "echo", "onyx", "sage"],
     },
   },
   required: [
