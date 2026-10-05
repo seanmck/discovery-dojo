@@ -21,7 +21,7 @@ data:
   # edit and roll the deployment to pick up changes.
   TTS_MODEL: gpt-4o-mini-tts
   TTS_INSTRUCTIONS: >-
-    You are voicing a real person being interviewed by a vendor or salesperson —
-    a natural human in conversation, not a narrator, announcer, or radio host.
-    Use a natural, conversational pace with the slight pauses and imperfections
-    of real speech.
+    You are voicing a real customer being interviewed by a product manager doing
+    customer-discovery research. Sound like a natural human in conversation, not
+    a narrator, announcer, or radio host. Use a natural, conversational pace with
+    the slight pauses and imperfections of real speech.
