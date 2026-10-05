@@ -30,6 +30,7 @@ interface InterviewViewProps {
   personaVoiceId?: string;
   ttsProvider?: string;
   ttsVoice?: string;
+  voiceInstructions?: string;
   initialMessages: SessionMessage[];
 }
 
@@ -45,6 +46,7 @@ export function InterviewView({
   personaVoiceId,
   ttsProvider,
   ttsVoice,
+  voiceInstructions,
   initialMessages,
 }: InterviewViewProps) {
   const {
@@ -84,6 +86,7 @@ export function InterviewView({
     personaVoiceId,
     ttsProvider,
     ttsVoice,
+    ttsInstructions: voiceInstructions,
     avatarProvider,
     avatarInitialized,
     avatarReady,

@@ -67,7 +67,8 @@ Field guidance:
 - contradictions: subtle inconsistencies in their viewpoint
 - backgroundDetails: additional context about their work environment, team, recent changes
 - communicationStyle: how they talk — formal/casual, verbose/terse, emotional/analytical
-- voiceId: pick a plain, professional-sounding voice suited to a business/customer conversation that fits the persona's age and gender — avoid overly warm, breathy, or theatrical delivery`;
+- voiceId: pick the voice whose base timbre best fits this persona's age and gender (delivery/tone is set separately)
+- voiceInstructions: one or two sentences directing how this persona SOUNDS when speaking aloud (for a text-to-speech engine). Cover (a) tone/disposition matching their personality and how open vs. guarded/impatient they are at the ${difficulty} difficulty, and (b) any emotional coloring from their situation — mild frustration, enthusiasm, weariness, skepticism. Describe tone, emotion, pacing, and energy only; do NOT specify an accent. Examples: "Warm and unhurried, genuinely enthusiastic about the topic, happy to ramble." / "Measured and matter-of-fact, mildly distracted." / "Clipped and a little impatient, with suppressed frustration about the recurring problem."`;
 
   return { system, user };
 }

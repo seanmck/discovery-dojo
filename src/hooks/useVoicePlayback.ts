@@ -13,6 +13,8 @@ interface UseVoicePlaybackOptions {
   /** TTS provider + default voice, resolved at runtime on the server. */
   ttsProvider?: string;
   ttsVoice?: string;
+  /** Per-persona delivery direction, layered over the server-side base. */
+  ttsInstructions?: string;
   avatarProvider: AvatarProvider | null;
   avatarInitialized: boolean;
   avatarReady: boolean;
@@ -34,6 +36,7 @@ export function useVoicePlayback({
   personaVoiceId,
   ttsProvider,
   ttsVoice,
+  ttsInstructions,
   avatarProvider,
   avatarInitialized,
   avatarReady,
@@ -78,7 +81,7 @@ export function useVoicePlayback({
       // time and handled by the .catch below.
       const preparation =
         provider.prepare && provider.playPrepared
-          ? provider.prepare(chunk, personaVoiceId).then(
+          ? provider.prepare(chunk, personaVoiceId, ttsInstructions).then(
               (prepared) => ({ ok: true as const, prepared }),
               (error) => ({ ok: false as const, error }),
             )
@@ -93,7 +96,7 @@ export function useVoicePlayback({
             if (!result.ok) throw result.error;
             await provider.playPrepared!(result.prepared);
           } else {
-            await provider.speak(chunk, personaVoiceId);
+            await provider.speak(chunk, personaVoiceId, ttsInstructions);
           }
         })
         .catch((caughtError) => {
@@ -113,7 +116,7 @@ export function useVoicePlayback({
           }
         });
     },
-    [personaVoiceId, ttsProvider, ttsVoice],
+    [personaVoiceId, ttsProvider, ttsVoice, ttsInstructions],
   );
 
   useEffect(() => {
