@@ -154,3 +154,41 @@
   from { opacity: 0; transform: scale(0.5); }
   to { opacity: 1; transform: scale(1); }
 }
+
+/* Voice call (AUDIO/VIDEO interview). Immersive dark stage with a light
+   transcript drawer. Prefixed so they don't collide with shadcn tokens. */
+.voice-call {
+  --vc-bg: oklch(0.17 0.015 200);
+  --vc-fg: oklch(0.96 0.005 200);
+  --vc-muted: oklch(0.75 0.01 200);
+  --vc-surface: oklch(0.26 0.015 200);
+  --vc-surface-2: oklch(0.30 0.02 200);
+  --vc-border: oklch(1 0 0 / 0.12);
+  --vc-accent: oklch(0.72 0.13 175);
+  --vc-accent-fg: oklch(0.16 0.015 200);
+  --vc-accent-soft: oklch(0.72 0.13 175 / 0.16);
+  --vc-mic-bg: oklch(0.97 0.006 200);
+  --vc-mic-fg: oklch(0.17 0.015 200);
+  --vc-danger: oklch(0.60 0.22 27);
+  --vc-caption: rgba(0, 0, 0, 0.42);
+  --vc-caption-fg: oklch(0.97 0.005 200);
+  --vc-panel: oklch(0.985 0.005 200);
+  --vc-panel-fg: oklch(0.17 0.015 200);
+  --vc-panel-muted: oklch(0.50 0.01 200);
+  --vc-panel-border: oklch(0.90 0.01 195);
+  --vc-panel-soft: oklch(0.955 0.01 195);
+  --vc-panel-accent: oklch(0.55 0.14 175);
+  --vc-panel-input: oklch(0.995 0.003 200);
+  background: var(--vc-bg);
+  color: var(--vc-fg);
+}
+
+@keyframes vc-ring-inner {
+  from { transform: scale(1.08); }
+  to { transform: scale(1.16); }
+}
+
+@keyframes vc-ring-outer {
+  from { transform: scale(1.16); }
+  to { transform: scale(1.32); }
+}
