@@ -15,7 +15,11 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Smile, User, Shield } from "lucide-react";
-import type { Difficulty, Mode } from "@/types/session";
+import {
+  TIMED_DURATION_MINUTES,
+  type Difficulty,
+  type Mode,
+} from "@/types/session";
 
 const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; description: string; color: string }[] = [
   {
@@ -47,6 +51,19 @@ const baseModes: { value: Mode; label: string; description: string }[] = [
   { value: "VIDEO", label: "Video Avatar", description: "Live video conversation" },
 ];
 
+const timingOptions: { timed: boolean; label: string; description: string }[] = [
+  {
+    timed: false,
+    label: "Untimed",
+    description: "Take your time. Scored on how deep you get.",
+  },
+  {
+    timed: true,
+    label: `Timed (${TIMED_DURATION_MINUTES} min)`,
+    description: "A real-world challenge. Only depth reached in time counts.",
+  },
+];
+
 const loadingMessages = [
   "Crafting personality...",
   "Building backstory...",
@@ -69,6 +86,7 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
   const [contextSeed, setContextSeed] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty>("REALISTIC");
   const [mode, setMode] = useState<Mode>("TEXT");
+  const [timed, setTimed] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMsgIndex, setLoadingMsgIndex] = useState(0);
@@ -96,7 +114,7 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
       const res = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contextSeed, difficulty, mode }),
+        body: JSON.stringify({ contextSeed, difficulty, mode, timed }),
       });
 
       if (!res.ok) {
@@ -165,6 +183,30 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
                   <span className="text-sm font-medium">{d.label}</span>
                   <span className="text-xs text-muted-foreground">
                     {d.description}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Timing */}
+          <div className="space-y-3">
+            <Label>Timing</Label>
+            <div className="grid grid-cols-2 gap-3">
+              {timingOptions.map((t) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  onClick={() => setTimed(t.timed)}
+                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
+                    timed === t.timed
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-primary/50 hover:scale-[1.02]"
+                  }`}
+                >
+                  <span className="text-sm font-medium">{t.label}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t.description}
                   </span>
                 </button>
               ))}

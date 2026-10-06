@@ -6,7 +6,12 @@ import { Scorecard } from "@/components/debrief/Scorecard";
 import { HighlightedMoments } from "@/components/debrief/HighlightedMoments";
 import { PersonaReveal } from "@/components/debrief/PersonaReveal";
 import { Button } from "@/components/ui/button";
-import type { ScorecardData, DimensionScore, HighlightedMoment } from "@/types/scoring";
+import type {
+  ScorecardData,
+  DepthAssessment,
+  DimensionScore,
+  HighlightedMoment,
+} from "@/types/scoring";
 import type { Persona } from "@/types/session";
 import { ArrowLeft, Plus } from "lucide-react";
 
@@ -56,6 +61,7 @@ export default async function DebriefPage({ params }: Props) {
     id: sc.id,
     overallScore: sc.overallScore,
     narrativeSummary: sc.narrativeSummary,
+    depth: (sc.depthAssessment as unknown as DepthAssessment | null) ?? undefined,
     dimensions: {
       storyBasedQuestions: dimensionEvidence.storyBasedQuestions || {
         score: sc.storyBasedQuestions,

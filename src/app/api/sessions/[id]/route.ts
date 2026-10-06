@@ -33,6 +33,7 @@ export async function GET(
       difficulty: interviewSession.difficulty,
       mode: interviewSession.mode,
       status: interviewSession.status,
+      durationMinutes: interviewSession.durationMinutes,
       messages: interviewSession.messages.map((m) => ({
         id: m.id,
         role: m.role,

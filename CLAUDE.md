@@ -80,6 +80,10 @@ Session status flow: `SETUP` → `ACTIVE` → `COMPLETED`
 - Persona JSON has 10 fields including `hiddenNeeds`, `contradictions`, `specificStory`
 - Difficulty levels (FRIENDLY/REALISTIC/TOUGH) modulate persona openness/resistance
 
+### Scoring
+
+Interviews are untimed by default; users can opt into a timed 15-minute interview (`durationMinutes` = 15, null = untimed). Claude judges the 6 technique dimensions plus which depth layers were reached (specific story, each hidden need, a contradiction); in timed interviews, only layers reached before time ran out count. The arithmetic lives in `src/lib/scoring/depth.ts`, not the prompt: depth score = layers reached vs. layers expected (80% of the persona's layers; 60% for timed text, since typing is slower); each technique dimension is capped at `floor(depth) + 1`; overall = half depth, half technique mean.
+
 ### Provider Pattern
 
 STT, TTS, and Avatar providers use a factory that reads `STT_PROVIDER`, `TTS_PROVIDER`, `AVATAR_PROVIDER` env vars. Default is `stub` (no-op). Each provider directory has `index.ts` (factory) and `stub.ts`.
