@@ -174,10 +174,7 @@ Generate a JSON object with this exact structure:
       "alternative": "<what they could have said instead, for MISSED/COACHING>"
     }
   ],
-  "personaReveal": {
-    "persona": <full persona object>,
-    "annotations": ["<which hidden needs were uncovered>", "<which were missed and how they could have been found>"]
-  }
+  "personaAnnotations": ["<which hidden needs were uncovered>", "<which were missed and how they could have been found>"]
 }`;
 
   return { system, user };

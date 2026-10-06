@@ -134,14 +134,9 @@ export const scorecardSchema = {
         required: ["type", "exchange", "explanation"],
       },
     },
-    personaReveal: {
-      type: "object" as const,
-      properties: {
-        persona: personaSchema,
-        annotations: { type: "array", items: { type: "string" } },
-      },
-      required: ["persona", "annotations"],
-    },
+    // The persona itself is attached server-side; echoing it blows the
+    // structured-output grammar size limit.
+    personaAnnotations: { type: "array", items: { type: "string" } },
   },
   required: [
     "overallScore",
@@ -149,6 +144,6 @@ export const scorecardSchema = {
     "depth",
     "dimensions",
     "highlightedMoments",
-    "personaReveal",
+    "personaAnnotations",
   ],
 } as const;
