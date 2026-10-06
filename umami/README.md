@@ -36,7 +36,21 @@ public by design, so the app sets `data-domains` to the environment's hostname.
 
 The app reads `UMAMI_SCRIPT_URL`, `UMAMI_WEBSITE_ID` and `UMAMI_DOMAINS` at
 runtime (`src/components/analytics/UmamiScript.tsx`), so the same image works in
-both environments. Unset `UMAMI_WEBSITE_ID` disables tracking. Custom events
-(`session_created`, `message_sent`, `debrief_generated`) go through
+both environments. Unset `UMAMI_WEBSITE_ID` disables tracking. Custom events go through
 `trackEvent` in `src/lib/analytics/umami.ts`; never include transcript content
-or PII in event data.
+or PII in event data. Signed-in users are identified by their opaque user ID
+only (`AnalyticsIdentity`).
+
+| Event | When |
+| --- | --- |
+| `signup_completed` / `signup_failed` | Registration result |
+| `login_succeeded` / `login_failed` | Login result |
+| `session_created` | Setup form submitted (difficulty, mode, timed) |
+| `interview_started` | Interview view mounted |
+| `message_sent` | A message request succeeded |
+| `persona_interrupted` | User barged in on the persona (voice/video) |
+| `mic_enabled` / `mic_denied` | Mic toggle result |
+| `interview_time_up` | Timed interview budget ran out |
+| `interview_error` | Failure, with `source` (message, debrief, avatar, speech_to_text, microphone, voice_playback) |
+| `debrief_generated` | Scorecard created (messageCount) |
+| `interview_abandoned` | Page left mid-interview (best effort, via `pagehide`) |

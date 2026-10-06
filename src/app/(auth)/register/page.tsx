@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { trackEvent } from "@/lib/analytics/umami";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,7 @@ export default function RegisterPage() {
 
       if (!res.ok) {
         const data = await res.json();
+        trackEvent("signup_failed", { status: res.status });
         setError(data.error || "Registration failed");
         setLoading(false);
         return;
@@ -53,8 +55,10 @@ export default function RegisterPage() {
       });
 
       if (result?.error) {
+        trackEvent("signup_completed", { autoSignIn: false });
         setError("Account created but sign-in failed. Please try logging in.");
       } else {
+        trackEvent("signup_completed", { autoSignIn: true });
         router.push("/dashboard");
         router.refresh();
       }
