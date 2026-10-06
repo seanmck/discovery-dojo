@@ -61,7 +61,7 @@ export default function HomePage() {
               icon: BarChart3,
               title: "Detailed Scorecards",
               description:
-                "Scored across 7 dimensions (6 from Teresa Torres\u2019 framework, plus depth) with specific evidence, coaching moments, and persona reveals.",
+                "Scored across 7 dimensions grounded in Teresa Torres\u2019 framework, with specific evidence, coaching moments, and persona reveals.",
               delay: "550ms",
             },
             {
