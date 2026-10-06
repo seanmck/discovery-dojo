@@ -43,6 +43,8 @@ export function useVoicePlayback({
   playInitialMessage,
 }: UseVoicePlaybackOptions) {
   const [isSpeaking, setIsSpeaking] = useState(false);
+  /** The sentence currently being played, for live captions. */
+  const [caption, setCaption] = useState("");
   const [error, setError] = useState<string | null>(null);
   const messageIdRef = useRef<string | null>(null);
   const processedLengthRef = useRef(0);
@@ -60,6 +62,7 @@ export function useVoicePlayback({
     getTTSProvider(ttsProvider, ttsVoice).stop();
     avatarProvider?.stop();
     setIsSpeaking(false);
+    setCaption("");
   }, [avatarProvider, ttsProvider, ttsVoice]);
 
   const enqueue = useCallback(
@@ -94,8 +97,10 @@ export function useVoicePlayback({
             const result = await preparation;
             if (generation !== generationRef.current) return;
             if (!result.ok) throw result.error;
+            setCaption(chunk);
             await provider.playPrepared!(result.prepared);
           } else {
+            setCaption(chunk);
             await provider.speak(chunk, personaVoiceId, ttsInstructions);
           }
         })
@@ -113,6 +118,7 @@ export function useVoicePlayback({
             generation === generationRef.current
           ) {
             setIsSpeaking(false);
+            setCaption("");
           }
         });
     },
@@ -185,5 +191,5 @@ export function useVoicePlayback({
 
   useEffect(() => stop, [stop]);
 
-  return { isSpeaking, error, stop };
+  return { isSpeaking, caption, error, stop };
 }
