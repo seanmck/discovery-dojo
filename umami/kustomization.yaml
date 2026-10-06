@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: umami
+resources:
+  - namespace.yaml
+  - service-account.yaml
+  - secret-provider-class.yaml
+  - deployment.yaml
+  - service.yaml
+  - certificate.yaml
+  - reference-grant.yaml
+  - http-route.yaml

@@ -16,6 +16,9 @@ data:
   # stub | openai | elevenlabs
   TTS_PROVIDER: stub
   TTS_VOICE: coral
+  # Umami analytics (runtime, per environment). Tracking is off until
+  # UMAMI_WEBSITE_ID is set by an overlay.
+  UMAMI_SCRIPT_URL: https://analytics.seanmck.dev/script.js
   # OpenAI TTS model + base delivery style (gpt-4o-mini-tts honors instructions).
   # This is the GLOBAL framing + pacing, layered under each persona's own
   # disposition/emotion (persona.voiceInstructions). Tunable without a rebuild —

@@ -68,6 +68,23 @@ for namespace in $namespaces; do
   fi
 done
 
+# Umami reuses this identity for Key Vault access from the umami namespace.
+umami_credential_name="${UMAMI_CREDENTIAL_NAME:-umami}"
+if ! az identity federated-credential show \
+  --resource-group "$identity_resource_group" \
+  --identity-name "$identity_name" \
+  --name "$umami_credential_name" \
+  --output none 2>/dev/null; then
+  az identity federated-credential create \
+    --resource-group "$identity_resource_group" \
+    --identity-name "$identity_name" \
+    --name "$umami_credential_name" \
+    --issuer "$issuer" \
+    --subject "system:serviceaccount:umami:umami" \
+    --audiences api://AzureADTokenExchange \
+    --output none
+fi
+
 key_vault_id="$(az keyvault show --name "$key_vault_name" --query id -o tsv)"
 key_vault_role_count="$(az role assignment list \
   --assignee "$principal_id" \
