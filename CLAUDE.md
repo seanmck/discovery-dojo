@@ -82,7 +82,7 @@ Session status flow: `SETUP` → `ACTIVE` → `COMPLETED`
 
 ### Scoring
 
-Sessions have a time budget (`durationMinutes`: 10/15/20, chosen at setup; null on old sessions → 15). Claude judges the 6 technique dimensions plus which depth layers were reached before the budget ran out (specific story, each hidden need, a contradiction). The arithmetic lives in `src/lib/scoring/depth.ts`, not the prompt: depth score = layers reached vs. layers expected for the budget; each technique dimension is capped at `floor(depth) + 1`; overall = half depth, half technique mean.
+Interviews are untimed by default; users can opt into a timed 15-minute interview (`durationMinutes` = 15, null = untimed). Claude judges the 6 technique dimensions plus which depth layers were reached (specific story, each hidden need, a contradiction); in timed interviews, only layers reached before time ran out count. The arithmetic lives in `src/lib/scoring/depth.ts`, not the prompt: depth score = layers reached vs. layers expected (80% of the persona's layers; 60% for timed text, since typing is slower); each technique dimension is capped at `floor(depth) + 1`; overall = half depth, half technique mean.
 
 ### Provider Pattern
 

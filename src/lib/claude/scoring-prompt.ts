@@ -1,8 +1,10 @@
-import type { Persona } from "@/types/session";
+import type { Mode, Persona } from "@/types/session";
 
 export interface ScoringTimeline {
   startedAt: Date;
-  allottedMinutes: number;
+  /** Null when the interview was untimed. */
+  allottedMinutes: number | null;
+  mode: Mode;
 }
 
 function formatClock(ms: number): string {
@@ -68,12 +70,13 @@ Separately from the dimensions, judge how deep into the customer's world the int
 - Story: the persona told their specific recent story (see "Specific Story") with concrete details, because the interviewer asked for it. General descriptions of their job or stated needs do not count.
 - Hidden needs: each hidden need listed for the persona. A hidden need counts as reached only if the persona actually revealed it, in substance, in response to the interviewer, not just hinted at it in passing.
 - Contradiction: the interviewer surfaced one of the persona's contradictions (the persona said or admitted something in tension with an earlier claim).
-The interview had a fixed time budget. The transcript is timestamped and contains a TIME UP marker if the interview ran over. Credit depth ONLY for what was reached before that marker. Be strict: when in doubt, the layer was not reached.
+The transcript is timestamped. If the interview was timed and ran over, it contains a TIME UP marker: credit depth ONLY for what was reached before that marker. Be strict: when in doubt, the layer was not reached.
 
 EVALUATION RULES:
 - Score demonstrated skill, not the absence of mistakes. Every score must be earned by positive evidence in the transcript. An interviewer who asked few or no questions did not "avoid pitching" or "stay neutral" — they simply didn't interview. Absent evidence, score 1.
 - A 4 or 5 on any dimension requires a sustained conversation in which the skill was shown repeatedly.
-- If the interviewer ended early with time left, say so plainly in the narrative summary: unused time is a missed opportunity to go deeper. Name the layers they didn't reach and what questions might have got there.
+- If the interviewer ended the conversation while there was clearly more to learn (or, in a timed interview, with time left), say so plainly in the narrative summary. Name the layers they didn't reach and what questions might have got there.
+- In typed interviews, gaps between messages reflect typing speed. Never penalize slow pacing in a typed interview.
 - Do not quote numeric scores in the narrative summary; final scores are adjusted after your evaluation.
 - Be honest and calibrated. Most interviewers score 2-3 on their first attempts.
 - Provide specific evidence from the transcript for each score.
@@ -84,7 +87,8 @@ EVALUATION RULES:
 Respond with ONLY a JSON object (no markdown, no explanation).`;
 
   const start = timeline.startedAt.getTime();
-  const budgetMs = timeline.allottedMinutes * 60_000;
+  const budgetMs =
+    timeline.allottedMinutes === null ? Infinity : timeline.allottedMinutes * 60_000;
   const lines: string[] = [];
   let markedTimeUp = false;
   for (const m of transcript) {
@@ -110,7 +114,7 @@ Hidden Needs: ${persona.hiddenNeeds.join("; ")}
 Contradictions: ${persona.contradictions.join("; ")}
 Specific Story: ${persona.specificStory}
 
-TIME BUDGET: ${timeline.allottedMinutes} minutes.
+FORMAT: ${timeline.mode === "TEXT" ? "Typed text chat" : "Spoken conversation"}, ${timeline.allottedMinutes === null ? "untimed" : `timed (${timeline.allottedMinutes} minutes)`}.
 
 TRANSCRIPT:
 ${formattedTranscript}

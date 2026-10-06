@@ -23,7 +23,7 @@ interface InterviewViewProps {
   difficulty: string;
   contextSeed: string;
   startedAt: string;
-  durationMinutes: number;
+  durationMinutes: number | null;
   mode: Mode;
   personaImageUrl: string | null;
   personaName: string;

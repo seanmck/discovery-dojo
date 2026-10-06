@@ -16,10 +16,8 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Smile, User, Shield } from "lucide-react";
 import {
-  DEFAULT_DURATION_MINUTES,
-  DURATION_OPTIONS,
+  TIMED_DURATION_MINUTES,
   type Difficulty,
-  type DurationMinutes,
   type Mode,
 } from "@/types/session";
 
@@ -53,11 +51,18 @@ const baseModes: { value: Mode; label: string; description: string }[] = [
   { value: "VIDEO", label: "Video Avatar", description: "Live video conversation" },
 ];
 
-const durationDescriptions: Record<DurationMinutes, string> = {
-  10: "Quick practice",
-  15: "Typical interview",
-  20: "Deep dive",
-};
+const timingOptions: { timed: boolean; label: string; description: string }[] = [
+  {
+    timed: false,
+    label: "Untimed",
+    description: "Take your time. Scored on how deep you get.",
+  },
+  {
+    timed: true,
+    label: `Timed (${TIMED_DURATION_MINUTES} min)`,
+    description: "A real-world challenge. Only depth reached in time counts.",
+  },
+];
 
 const loadingMessages = [
   "Crafting personality...",
@@ -81,9 +86,7 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
   const [contextSeed, setContextSeed] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty>("REALISTIC");
   const [mode, setMode] = useState<Mode>("TEXT");
-  const [durationMinutes, setDurationMinutes] = useState<DurationMinutes>(
-    DEFAULT_DURATION_MINUTES,
-  );
+  const [timed, setTimed] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMsgIndex, setLoadingMsgIndex] = useState(0);
@@ -111,7 +114,7 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
       const res = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contextSeed, difficulty, mode, durationMinutes }),
+        body: JSON.stringify({ contextSeed, difficulty, mode, timed }),
       });
 
       if (!res.ok) {
@@ -186,32 +189,28 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
             </div>
           </div>
 
-          {/* Length */}
+          {/* Timing */}
           <div className="space-y-3">
-            <Label>Interview Length</Label>
-            <div className="grid grid-cols-3 gap-3">
-              {DURATION_OPTIONS.map((minutes) => (
+            <Label>Timing</Label>
+            <div className="grid grid-cols-2 gap-3">
+              {timingOptions.map((t) => (
                 <button
-                  key={minutes}
+                  key={t.label}
                   type="button"
-                  onClick={() => setDurationMinutes(minutes)}
+                  onClick={() => setTimed(t.timed)}
                   className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
-                    durationMinutes === minutes
+                    timed === t.timed
                       ? "border-primary bg-primary/5"
                       : "border-border hover:border-primary/50 hover:scale-[1.02]"
                   }`}
                 >
-                  <span className="text-sm font-medium">{minutes} min</span>
+                  <span className="text-sm font-medium">{t.label}</span>
                   <span className="text-xs text-muted-foreground">
-                    {durationDescriptions[minutes]}
+                    {t.description}
                   </span>
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">
-              You&apos;re scored on how deep you get in the time you choose.
-              Ending early leaves depth on the table.
-            </p>
           </div>
 
           {/* Mode */}

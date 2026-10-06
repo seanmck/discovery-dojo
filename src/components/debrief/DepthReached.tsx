@@ -54,7 +54,10 @@ function Layer({ label, layer }: { label: string; layer: DepthLayer }) {
 }
 
 export function DepthReached({ depth }: DepthReachedProps) {
-  const unusedSeconds = depth.allottedMinutes * 60 - depth.secondsUsed;
+  const unusedSeconds =
+    depth.allottedMinutes === null
+      ? 0
+      : depth.allottedMinutes * 60 - depth.secondsUsed;
 
   return (
     <Card>
@@ -63,9 +66,10 @@ export function DepthReached({ depth }: DepthReachedProps) {
           <div>
             <CardTitle className="text-base">Depth Reached</CardTitle>
             <CardDescription>
-              {depth.pointsReached} of {depth.pointsTarget} layers expected in{" "}
-              {depth.allottedMinutes} minutes · used{" "}
-              {formatElapsed(depth.secondsUsed)}
+              {depth.pointsReached} of {depth.pointsTarget} layers expected
+              {depth.allottedMinutes === null
+                ? ` · untimed, took ${formatElapsed(depth.secondsUsed)}`
+                : ` in ${depth.allottedMinutes} minutes · used ${formatElapsed(depth.secondsUsed)}`}
               {unusedSeconds >= 60 && (
                 <span className="text-orange-500">
                   {" "}

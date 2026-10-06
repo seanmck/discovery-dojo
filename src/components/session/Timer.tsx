@@ -23,11 +23,16 @@ export function useElapsedSeconds(startedAt: string): number {
   return elapsed;
 }
 
-/** Countdown label for a time budget: "12:34 left", then "+0:42 over". */
+/**
+ * Timer label: counts up when untimed; otherwise "12:34 left", then "+0:42 over".
+ */
 export function formatRemaining(
   elapsedSeconds: number,
-  durationMinutes: number,
+  durationMinutes: number | null,
 ): { label: string; overtime: boolean } {
+  if (durationMinutes === null) {
+    return { label: formatElapsed(elapsedSeconds), overtime: false };
+  }
   const remaining = durationMinutes * 60 - elapsedSeconds;
   return remaining >= 0
     ? { label: `${formatElapsed(remaining)} left`, overtime: false }
@@ -36,7 +41,8 @@ export function formatRemaining(
 
 interface TimerProps {
   startedAt: string;
-  durationMinutes: number;
+  /** Null when the interview is untimed. */
+  durationMinutes: number | null;
 }
 
 export function Timer({ startedAt, durationMinutes }: TimerProps) {
@@ -48,7 +54,11 @@ export function Timer({ startedAt, durationMinutes }: TimerProps) {
       className={`flex items-center gap-1.5 text-sm tabular-nums ${
         overtime ? "font-medium text-red-500" : "text-muted-foreground"
       }`}
-      aria-label={`Interview time, ${durationMinutes} minute budget`}
+      aria-label={
+        durationMinutes === null
+          ? "Interview duration"
+          : `Interview time, ${durationMinutes} minute budget`
+      }
     >
       <Clock className="h-4 w-4" />
       <span>{label}</span>
@@ -59,7 +69,7 @@ export function Timer({ startedAt, durationMinutes }: TimerProps) {
 /** Shown once the budget runs out. Owns its ticking so the parent doesn't re-render. */
 export function TimeUpNotice({ startedAt, durationMinutes }: TimerProps) {
   const elapsed = useElapsedSeconds(startedAt);
-  if (elapsed < durationMinutes * 60) return null;
+  if (durationMinutes === null || elapsed < durationMinutes * 60) return null;
 
   return (
     <div className="px-4 pt-2">

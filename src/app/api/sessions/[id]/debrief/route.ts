@@ -9,7 +9,7 @@ import {
   scoreDepth,
   type RawDepthJudgement,
 } from "@/lib/scoring/depth";
-import { DEFAULT_DURATION_MINUTES, type Persona } from "@/types/session";
+import type { Mode, Persona } from "@/types/session";
 import type { ScorecardData } from "@/types/scoring";
 
 export async function POST(
@@ -55,14 +55,16 @@ export async function POST(
     }));
     const endedAt = new Date();
     const startedAt = interviewSession.startedAt ?? interviewSession.createdAt;
-    const allottedMinutes =
-      interviewSession.durationMinutes ?? DEFAULT_DURATION_MINUTES;
+    // Null means untimed (also true of sessions created before timing existed).
+    const allottedMinutes = interviewSession.durationMinutes;
+    const mode = interviewSession.mode as Mode;
 
     // Claude judges technique and which depth layers were reached; the depth
     // score, technique ceiling and overall score are computed here.
     const { system, user } = buildScoringPrompt(persona, transcript, {
       startedAt,
       allottedMinutes,
+      mode,
     });
     const { depth: depthJudgement, ...rawResult } =
       await generateStructuredResponse<
@@ -75,9 +77,10 @@ export async function POST(
       depthJudgement,
       persona.hiddenNeeds.length,
       allottedMinutes,
+      mode,
       Math.min(
         (endedAt.getTime() - startedAt.getTime()) / 1000,
-        allottedMinutes * 60
+        allottedMinutes === null ? Infinity : allottedMinutes * 60
       )
     );
     const scoringResult = { ...applyDepthToScores(rawResult, depth), depth };

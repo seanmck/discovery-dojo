@@ -20,7 +20,7 @@ interface VoiceCallViewProps {
   isVideo: boolean;
   difficulty: string;
   startedAt: string;
-  durationMinutes: number;
+  durationMinutes: number | null;
   personaName: string;
   personaOccupation: string;
   personaCompany: string;
@@ -214,7 +214,11 @@ export function VoiceCallView({
           className={`ml-auto flex items-center gap-2 font-mono text-sm ${
             remaining.overtime ? "font-semibold text-(--vc-danger)" : "text-(--vc-muted)"
           }`}
-          aria-label={`Call time, ${durationMinutes} minute budget`}
+          aria-label={
+            durationMinutes === null
+              ? "Call duration"
+              : `Call time, ${durationMinutes} minute budget`
+          }
           title={
             remaining.overtime
               ? "Time's up. Anything learned now won't count toward depth."

@@ -4,11 +4,7 @@ import { prisma } from "@/lib/db";
 import { InterviewView } from "@/components/session/InterviewView";
 import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 import { ensurePersonaVoice } from "@/lib/elevenlabs/voices";
-import {
-  DEFAULT_DURATION_MINUTES,
-  type Mode,
-  type Persona,
-} from "@/types/session";
+import type { Mode, Persona } from "@/types/session";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -79,9 +75,7 @@ export default async function SessionPage({ params }: Props) {
         interviewSession.startedAt?.toISOString() ??
         interviewSession.createdAt.toISOString()
       }
-      durationMinutes={
-        interviewSession.durationMinutes ?? DEFAULT_DURATION_MINUTES
-      }
+      durationMinutes={interviewSession.durationMinutes}
       mode={interviewSession.mode as Mode}
       personaImageUrl={personaImageUrl}
       personaName={persona.name}

@@ -62,7 +62,7 @@ model InterviewSession {
   contextSeed String     @db.Text
   difficulty  String     // FRIENDLY | REALISTIC | TOUGH
   mode        String     // TEXT | AUDIO | VIDEO
-  durationMinutes Int?   // Time budget chosen at setup; null on older sessions
+  durationMinutes Int?   // Set for timed interviews; null = untimed
   status      String     @default("SETUP") // SETUP | ACTIVE | COMPLETED
   persona        Json       // Full generated persona (hidden until debrief)
   personaImage     Bytes?    // Portrait image bytes from DALL-E

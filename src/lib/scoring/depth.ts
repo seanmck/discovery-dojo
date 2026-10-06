@@ -1,4 +1,5 @@
 import type { DepthAssessment, DepthLayer, ScorecardData } from "@/types/scoring";
+import type { Mode } from "@/types/session";
 
 type Dimensions = ScorecardData["dimensions"];
 
@@ -11,13 +12,12 @@ export interface RawDepthJudgement {
 }
 
 /**
- * Share of the persona's full depth a skilled interviewer should reach in the
- * budget. Longer slots raise the bar; a short slot can still earn a 5.
+ * Share of the persona's full depth a skilled interviewer should reach. A timed
+ * interview only credits depth reached before the deadline; typing is slower
+ * than speaking, so timed text interviews are held to a lower bar.
  */
-function expectedShareOfDepth(allottedMinutes: number): number {
-  if (allottedMinutes <= 10) return 0.6;
-  if (allottedMinutes <= 15) return 0.8;
-  return 1;
+function expectedShareOfDepth(timed: boolean, mode: Mode): number {
+  return timed && mode === "TEXT" ? 0.6 : 0.8;
 }
 
 function clampScore(score: number): number {
@@ -29,14 +29,15 @@ function round1(n: number): number {
 }
 
 /**
- * Converts the layers reached into a 1-5 depth score against the time budget.
+ * Converts the layers reached into a 1-5 depth score.
  * Points: the specific story, each hidden need, and surfacing a contradiction.
  * Stated (surface) needs earn nothing — the persona volunteers those unprompted.
  */
 export function scoreDepth(
   judgement: RawDepthJudgement,
   personaHiddenNeedCount: number,
-  allottedMinutes: number,
+  allottedMinutes: number | null,
+  mode: Mode,
   secondsUsed: number
 ): DepthAssessment {
   // The model is asked for one entry per hidden need; never trust it for more.
@@ -51,7 +52,7 @@ export function scoreDepth(
   const pointsMax = personaHiddenNeedCount + 2;
   const pointsTarget = Math.max(
     1,
-    Math.round(pointsMax * expectedShareOfDepth(allottedMinutes))
+    Math.round(pointsMax * expectedShareOfDepth(allottedMinutes !== null, mode))
   );
   const score = round1(1 + 4 * Math.min(1, pointsReached / pointsTarget));
 

@@ -29,7 +29,8 @@ export interface DepthAssessment {
   pointsReached: number;
   pointsTarget: number;
   pointsMax: number;
-  allottedMinutes: number;
+  /** Null when the interview was untimed. */
+  allottedMinutes: number | null;
   secondsUsed: number;
   /** Highest score any technique dimension may receive at this depth. */
   techniqueCeiling: number;
