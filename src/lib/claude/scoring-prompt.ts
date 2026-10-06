@@ -1,8 +1,10 @@
 import type { Persona } from "@/types/session";
+import type { InterviewDepth } from "@/lib/scoring/interview-depth";
 
 export function buildScoringPrompt(
   persona: Persona,
-  transcript: Array<{ role: string; content: string }>
+  transcript: Array<{ role: string; content: string }>,
+  depth: InterviewDepth
 ): { system: string; user: string } {
   const system = `You are an expert evaluator of customer discovery interviews, deeply familiar with Teresa Torres' Continuous Discovery Habits framework. You score interviews across 6 specific dimensions that reflect best practices in customer interviewing.
 
@@ -53,6 +55,9 @@ Each dimension is scored 1-5:
    5: Masterfully wove previous answers into new questions; the persona felt deeply heard
 
 EVALUATION RULES:
+- Score demonstrated skill, not the absence of mistakes. Every score must be earned by positive evidence in the transcript. An interviewer who asked few or no questions did not "avoid pitching" or "stay neutral" — they simply didn't interview. Absent evidence, score 1.
+- Scale scores to the depth of the interview. Ending the interview after one or two questions is a failed interview and every dimension should reflect that. A 4 or 5 on any dimension requires a sustained conversation in which the skill was shown repeatedly.
+- If the interview was cut short, say so plainly in the narrative summary and explain what a full interview would have needed to cover.
 - Be honest and calibrated. Most interviewers score 2-3 on their first attempts.
 - Provide specific evidence from the transcript for each score.
 - Highlighted moments should include the exact exchange (user question + persona response).
@@ -75,12 +80,14 @@ Hidden Needs: ${persona.hiddenNeeds.join("; ")}
 Contradictions: ${persona.contradictions.join("; ")}
 Specific Story: ${persona.specificStory}
 
+INTERVIEW DEPTH: ${depth.interviewerTurns} substantive interviewer turn(s). Given this depth, no dimension may score above ${depth.maxDimensionScore}.
+
 TRANSCRIPT:
 ${formattedTranscript}
 
 Generate a JSON object with this exact structure:
 {
-  "overallScore": <number 1-5, weighted average of dimensions>,
+  "overallScore": <number 1-5, mean of the dimension scores>,
   "narrativeSummary": "<2-3 paragraph narrative assessment>",
   "dimensions": {
     "storyBasedQuestions": {

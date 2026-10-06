@@ -4,6 +4,10 @@ import { prisma } from "@/lib/db";
 import { generateStructuredResponse } from "@/lib/claude/client";
 import { buildScoringPrompt } from "@/lib/claude/scoring-prompt";
 import { scorecardSchema } from "@/lib/claude/schemas";
+import {
+  applyDepthGuardrail,
+  measureInterviewDepth,
+} from "@/lib/scoring/interview-depth";
 import type { Persona } from "@/types/session";
 import type { ScorecardData } from "@/types/scoring";
 
@@ -48,14 +52,16 @@ export async function POST(
       content: m.content,
     }));
 
-    // Generate scoring via Claude
-    const { system, user } = buildScoringPrompt(persona, transcript);
-    const scoringResult = await generateStructuredResponse<
+    // Generate scoring via Claude, then enforce the depth cap deterministically
+    const depth = measureInterviewDepth(transcript);
+    const { system, user } = buildScoringPrompt(persona, transcript, depth);
+    const rawResult = await generateStructuredResponse<
       Omit<ScorecardData, "id">
     >(system, user, scorecardSchema, {
       workload: "scoring",
       effort: "medium",
     });
+    const scoringResult = applyDepthGuardrail(rawResult, depth);
 
     // Save scorecard
     const scorecard = await prisma.scorecard.create({
