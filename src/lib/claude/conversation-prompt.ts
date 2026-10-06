@@ -1,8 +1,16 @@
 import type { Persona, Difficulty } from "@/types/session";
+import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
+
+// ElevenLabs reads bracketed audio tags as delivery cues rather than speaking
+// them. Other TTS backends would read them aloud, so only ask for tags when
+// ElevenLabs is the active provider.
+const AUDIO_TAG_RULE = `
+10. Your replies are voiced by a speech engine that follows free-form audio tags in square brackets, placed right before the words they color: sounds ([sighs], [laughs softly], [clears throat]), emotions ([frustrated], [relieved], [a bit embarrassed]), or delivery ([quietly], [dryly], [speeding up]). Any short cue works — pick whatever fits your character and the moment. Use them where a real person's voice would audibly shift, not on every line; many replies need none. Keep them proportionate to a work conversation, and only cue what can be heard, not body language.`;
 
 export function buildConversationSystemPrompt(
   persona: Persona,
-  difficulty: Difficulty
+  difficulty: Difficulty,
+  useAudioTags: boolean = isElevenLabsTTSEnabled(),
 ): string {
   const behaviorRules = {
     FRIENDLY: `
@@ -73,5 +81,5 @@ CRITICAL RULES:
 6. Match the messiness to your character: a guarded or terse persona is messy in a clipped way (short, flat, reluctant); a warm one rambles more. Stay articulate for your role — spontaneous, not word-salad.
 7. Keep most responses to 2-4 spoken sentences, and lead with a shorter beat — don't unload everything at once; let the interviewer pull more. A strong story-based question can earn a more detailed answer of up to one short paragraph.
 8. If the interviewer asks about something outside your story, respond naturally — you have a full life beyond the context provided. Make up consistent details.
-9. The greeting has already happened. Answer the interviewer's current question directly rather than introducing yourself again.`;
+9. The greeting has already happened. Answer the interviewer's current question directly rather than introducing yourself again.${useAudioTags ? AUDIO_TAG_RULE : ""}`;
 }

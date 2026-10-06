@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getTTSProvider } from "@/lib/providers/tts";
 import type { AvatarProvider } from "@/lib/providers/types";
 import type { SessionMessage } from "@/types/session";
+import { stripAudioTags } from "@/lib/audio-tags";
 
 interface UseVoicePlaybackOptions {
   enabled: boolean;
@@ -195,7 +196,8 @@ export function useVoicePlayback({
         avatarSpokenMessageRef.current !== latestAssistant.id
       ) {
         avatarSpokenMessageRef.current = latestAssistant.id;
-        void avatarProvider.speak(latestAssistant.content);
+        // The avatar voices text itself and would read ElevenLabs tags aloud.
+        void avatarProvider.speak(stripAudioTags(latestAssistant.content));
       }
       return;
     }
