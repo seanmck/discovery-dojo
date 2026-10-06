@@ -1,8 +1,21 @@
-import type { Persona } from "@/types/session";
+import type { Mode, Persona } from "@/types/session";
+
+export interface ScoringTimeline {
+  startedAt: Date;
+  /** Null when the interview was untimed. */
+  allottedMinutes: number | null;
+  mode: Mode;
+}
+
+function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${(total % 60).toString().padStart(2, "0")}`;
+}
 
 export function buildScoringPrompt(
   persona: Persona,
-  transcript: Array<{ role: string; content: string }>
+  transcript: Array<{ role: string; content: string; timestamp: Date }>,
+  timeline: ScoringTimeline
 ): { system: string; user: string } {
   const system = `You are an expert evaluator of customer discovery interviews, deeply familiar with Teresa Torres' Continuous Discovery Habits framework. You score interviews across 6 specific dimensions that reflect best practices in customer interviewing.
 
@@ -52,7 +65,19 @@ Each dimension is scored 1-5:
    4: Consistently built on previous answers; conversation flowed naturally
    5: Masterfully wove previous answers into new questions; the persona felt deeply heard
 
+DEPTH REACHED:
+Separately from the dimensions, judge how deep into the customer's world the interviewer got. The persona has layers:
+- Story: the persona told their specific recent story (see "Specific Story") with concrete details, because the interviewer asked for it. General descriptions of their job or stated needs do not count.
+- Hidden needs: each hidden need listed for the persona. A hidden need counts as reached only if the persona actually revealed it, in substance, in response to the interviewer, not just hinted at it in passing.
+- Contradiction: the interviewer surfaced one of the persona's contradictions (the persona said or admitted something in tension with an earlier claim).
+The transcript is timestamped. If the interview was timed and ran over, it contains a TIME UP marker: credit depth ONLY for what was reached before that marker. Be strict: when in doubt, the layer was not reached.
+
 EVALUATION RULES:
+- Score demonstrated skill, not the absence of mistakes. Every score must be earned by positive evidence in the transcript. An interviewer who asked few or no questions did not "avoid pitching" or "stay neutral" — they simply didn't interview. Absent evidence, score 1.
+- A 4 or 5 on any dimension requires a sustained conversation in which the skill was shown repeatedly.
+- If the interviewer ended the conversation while there was clearly more to learn (or, in a timed interview, with time left), say so plainly in the narrative summary. Name the layers they didn't reach and what questions might have got there.
+- In typed interviews, gaps between messages reflect typing speed. Never penalize slow pacing in a typed interview.
+- Do not quote numeric scores in the narrative summary; final scores are adjusted after your evaluation.
 - Be honest and calibrated. Most interviewers score 2-3 on their first attempts.
 - Provide specific evidence from the transcript for each score.
 - Highlighted moments should include the exact exchange (user question + persona response).
@@ -61,9 +86,23 @@ EVALUATION RULES:
 
 Respond with ONLY a JSON object (no markdown, no explanation).`;
 
-  const formattedTranscript = transcript
-    .map((m) => `${m.role === "USER" ? "INTERVIEWER" : "CUSTOMER"}: ${m.content}`)
-    .join("\n\n");
+  const start = timeline.startedAt.getTime();
+  const budgetMs =
+    timeline.allottedMinutes === null ? Infinity : timeline.allottedMinutes * 60_000;
+  const lines: string[] = [];
+  let markedTimeUp = false;
+  for (const m of transcript) {
+    const offset = m.timestamp.getTime() - start;
+    if (!markedTimeUp && offset > budgetMs) {
+      lines.push(
+        `--- TIME UP (${timeline.allottedMinutes}:00 budget reached). Nothing below counts toward depth. ---`
+      );
+      markedTimeUp = true;
+    }
+    const speaker = m.role === "USER" ? "INTERVIEWER" : "CUSTOMER";
+    lines.push(`[${formatClock(offset)}] ${speaker}: ${m.content}`);
+  }
+  const formattedTranscript = lines.join("\n\n");
 
   const user = `Evaluate this customer discovery interview.
 
@@ -75,13 +114,23 @@ Hidden Needs: ${persona.hiddenNeeds.join("; ")}
 Contradictions: ${persona.contradictions.join("; ")}
 Specific Story: ${persona.specificStory}
 
+FORMAT: ${timeline.mode === "TEXT" ? "Typed text chat" : "Spoken conversation"}, ${timeline.allottedMinutes === null ? "untimed" : `timed (${timeline.allottedMinutes} minutes)`}.
+
 TRANSCRIPT:
 ${formattedTranscript}
 
 Generate a JSON object with this exact structure:
 {
-  "overallScore": <number 1-5, weighted average of dimensions>,
+  "overallScore": <number 1-5, mean of the dimension scores>,
   "narrativeSummary": "<2-3 paragraph narrative assessment>",
+  "depth": {
+    "story": { "reached": <boolean>, "evidence": "<exchange showing it, or what was missing>" },
+    "hiddenNeeds": [
+      ${persona.hiddenNeeds.map((n) => `{ "need": ${JSON.stringify(n)}, "reached": <boolean>, "evidence": "<exchange or what was missing>" }`).join(",\n      ")}
+    ],
+    "contradiction": { "reached": <boolean>, "evidence": "<exchange or what was missing>" },
+    "explanation": "<1-2 sentences on how deep the interview got in the time available>"
+  },
   "dimensions": {
     "storyBasedQuestions": {
       "score": <1-5>,

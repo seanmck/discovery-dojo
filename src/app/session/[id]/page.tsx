@@ -25,6 +25,7 @@ export default async function SessionPage({ params }: Props) {
       difficulty: true,
       contextSeed: true,
       mode: true,
+      durationMinutes: true,
       status: true,
       persona: true,
       personaImage: true,
@@ -74,6 +75,7 @@ export default async function SessionPage({ params }: Props) {
         interviewSession.startedAt?.toISOString() ??
         interviewSession.createdAt.toISOString()
       }
+      durationMinutes={interviewSession.durationMinutes}
       mode={interviewSession.mode as Mode}
       personaImageUrl={personaImageUrl}
       personaName={persona.name}

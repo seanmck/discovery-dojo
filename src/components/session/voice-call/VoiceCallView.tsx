@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Send, Target } from "lucide-react";
 import { useMicLevel } from "@/hooks/useMicLevel";
-import { formatElapsed, useElapsedSeconds } from "../Timer";
+import { formatRemaining, useElapsedSeconds } from "../Timer";
 import type { SessionMessage } from "@/types/session";
 import { CallDock } from "./CallDock";
 import { CallStage, type Caption } from "./CallStage";
@@ -20,6 +20,7 @@ interface VoiceCallViewProps {
   isVideo: boolean;
   difficulty: string;
   startedAt: string;
+  durationMinutes: number | null;
   personaName: string;
   personaOccupation: string;
   personaCompany: string;
@@ -66,6 +67,7 @@ export function VoiceCallView({
   isVideo,
   difficulty,
   startedAt,
+  durationMinutes,
   personaName,
   personaOccupation,
   personaCompany,
@@ -97,6 +99,7 @@ export function VoiceCallView({
   const { width, height } = useElementSize(rootRef);
   const layout = computeCallLayout(width, height, transcriptOpen);
   const elapsed = useElapsedSeconds(startedAt);
+  const remaining = formatRemaining(elapsed, durationMinutes);
   const mic = useMicLevel(analyserNode);
 
   const personaFirstName = personaName.split(" ")[0] || personaName;
@@ -208,11 +211,22 @@ export function VoiceCallView({
           {difficulty.toLowerCase()}
         </span>
         <div
-          className="ml-auto flex items-center gap-2 font-mono text-sm text-(--vc-muted)"
-          aria-label="Call duration"
+          className={`ml-auto flex items-center gap-2 font-mono text-sm ${
+            remaining.overtime ? "font-semibold text-(--vc-danger)" : "text-(--vc-muted)"
+          }`}
+          aria-label={
+            durationMinutes === null
+              ? "Call duration"
+              : `Call time, ${durationMinutes} minute budget`
+          }
+          title={
+            remaining.overtime
+              ? "Time's up. Anything learned now won't count toward depth."
+              : undefined
+          }
         >
           <span className="size-2 rounded-full bg-(--vc-danger)" />
-          {formatElapsed(elapsed)}
+          {remaining.label}
         </div>
       </div>
 

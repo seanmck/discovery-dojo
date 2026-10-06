@@ -7,7 +7,7 @@ import { useSpeechToText } from "@/hooks/useSpeechToText";
 import { useVoicePlayback } from "@/hooks/useVoicePlayback";
 import { TranscriptPanel } from "./TranscriptPanel";
 import { InterviewControls } from "./InterviewControls";
-import { Timer } from "./Timer";
+import { TimeUpNotice, Timer } from "./Timer";
 import { VoiceCallView } from "./voice-call/VoiceCallView";
 import type { CallPhase } from "./voice-call/call-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -23,6 +23,7 @@ interface InterviewViewProps {
   difficulty: string;
   contextSeed: string;
   startedAt: string;
+  durationMinutes: number | null;
   mode: Mode;
   personaImageUrl: string | null;
   personaName: string;
@@ -39,6 +40,7 @@ export function InterviewView({
   sessionId,
   difficulty,
   startedAt,
+  durationMinutes,
   mode,
   personaImageUrl: initialPersonaImageUrl,
   personaName,
@@ -291,6 +293,7 @@ export function InterviewView({
         isVideo={isVideoMode}
         difficulty={difficulty}
         startedAt={startedAt}
+        durationMinutes={durationMinutes}
         personaName={personaName}
         personaOccupation={personaOccupation}
         personaCompany={personaCompany}
@@ -339,7 +342,7 @@ export function InterviewView({
           <Badge variant="outline">{difficulty}</Badge>
           <Badge variant="secondary">{mode}</Badge>
         </div>
-        <Timer startedAt={startedAt} />
+        <Timer startedAt={startedAt} durationMinutes={durationMinutes} />
       </div>
 
       {visibleError && (
@@ -348,6 +351,10 @@ export function InterviewView({
             <AlertDescription>{visibleError}</AlertDescription>
           </Alert>
         </div>
+      )}
+
+      {!isEnding && (
+        <TimeUpNotice startedAt={startedAt} durationMinutes={durationMinutes} />
       )}
 
       {isEnding && (
