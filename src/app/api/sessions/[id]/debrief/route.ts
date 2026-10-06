@@ -68,9 +68,16 @@ export async function POST(
       allottedMinutes,
       mode,
     });
-    const { depth: depthJudgement, ...rawResult } =
+    const {
+      depth: depthJudgement,
+      personaAnnotations,
+      ...rawResult
+    } =
       await generateStructuredResponse<
-        Omit<ScorecardData, "id" | "depth"> & { depth: RawDepthJudgement }
+        Omit<ScorecardData, "id" | "depth" | "personaReveal"> & {
+          depth: RawDepthJudgement;
+          personaAnnotations: string[];
+        }
       >(system, user, scorecardSchema, {
         workload: "scoring",
         effort: "medium",
@@ -85,7 +92,11 @@ export async function POST(
         allottedMinutes === null ? Infinity : allottedMinutes * 60
       )
     );
-    const scoringResult = { ...applyDepthToScores(rawResult, depth), depth };
+    const scoringResult = {
+      ...applyDepthToScores(rawResult, depth),
+      depth,
+      personaReveal: { persona, annotations: personaAnnotations },
+    };
 
     // Save scorecard
     const scorecard = await prisma.scorecard.create({
