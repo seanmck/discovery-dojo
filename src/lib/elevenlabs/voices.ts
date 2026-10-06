@@ -7,12 +7,11 @@ type VoiceAge = "young" | "middle_aged" | "old";
 interface SharedVoice {
   voice_id: string;
   descriptive?: string | null;
+  accent?: string | null;
 }
 
-// How many of the most-used matching library voices to pick from. Picking at
-// random from a pool (rather than always taking the top hit) keeps personas
-// with similar profiles from all sharing one voice.
-const CANDIDATE_POOL_SIZE = 20;
+// A wider pool gives the selector more accents and voices to vary between.
+const CANDIDATE_POOL_SIZE = 50;
 const SEARCH_TIMEOUT_MS = 5_000;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
@@ -42,6 +41,15 @@ function voiceAgeFor(age: number): VoiceAge {
   if (age < 35) return "young";
   if (age < 60) return "middle_aged";
   return "old";
+}
+
+function preferredVoiceAge(age: number): VoiceAge {
+  const personaAge = voiceAgeFor(age);
+  const roll = Math.random();
+  if (personaAge === "young") return roll < 0.8 ? "young" : "middle_aged";
+  if (personaAge === "old") return roll < 0.8 ? "old" : "middle_aged";
+  if (roll < 0.2) return "young";
+  return roll < 0.8 ? "middle_aged" : "old";
 }
 
 async function searchSharedVoices(
@@ -74,16 +82,25 @@ async function searchSharedVoices(
   }
 }
 
-/** Library voices matching gender + age, relaxing filters until something matches. */
+/** Library voices matching gender + a preferred age band, relaxing filters as needed. */
 async function findCandidates(
   gender: PersonaGender | undefined,
   age: VoiceAge,
+  accent?: string,
 ): Promise<SharedVoice[]> {
-  const cacheKey = `${gender ?? "any"}:${age}`;
+  const cacheKey = `${gender ?? "any"}:${age}:${accent ?? "any"}`;
   const cached = candidateCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.voices;
 
+  // Keep the accent through the age relaxation; only drop it as a last resort.
   const attempts = [
+    ...(accent
+      ? [
+          { gender, age, accent, use_cases: "conversational" },
+          { gender, age, accent },
+          { gender, accent },
+        ]
+      : []),
     { gender, age, use_cases: "conversational" },
     { gender, age },
     { gender },
@@ -101,16 +118,52 @@ async function findCandidates(
   return [];
 }
 
+function pickVoiceWithAccentVariation(
+  voices: SharedVoice[],
+  accent?: string,
+): SharedVoice {
+  // The persona's upbringing already decided the accent; just vary the voice.
+  const matching = accent
+    ? voices.filter((v) => v.accent?.trim().toLowerCase() === accent)
+    : [];
+  if (matching.length > 0) {
+    return matching[Math.floor(Math.random() * matching.length)];
+  }
+
+  const byAccent = new Map<string, SharedVoice[]>();
+  for (const voice of voices) {
+    const accent = voice.accent?.trim().toLowerCase();
+    if (!accent) continue;
+    const group = byAccent.get(accent) ?? [];
+    group.push(voice);
+    byAccent.set(accent, group);
+  }
+
+  // Choose between accents evenly, then between voices within that accent.
+  const accents = [...byAccent.values()];
+  const pool =
+    accents.length > 1
+      ? accents[Math.floor(Math.random() * accents.length)]
+      : voices;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 /**
  * Picks an ElevenLabs library voice for a persona: filtered by gender and age,
- * preferring voices whose descriptive label matches the persona's voice
- * descriptors. Returns the configured default (or null) if nothing matches.
+ * with some age-band variation and even sampling across available accents.
+ * Matching descriptive labels are preferred. Returns the configured default
+ * (or null) if nothing matches.
  */
 export async function selectElevenLabsVoice(
   persona: Persona,
 ): Promise<string | null> {
   const gender = persona.gender ?? OPENAI_VOICE_GENDERS[persona.voiceId];
-  const candidates = await findCandidates(gender, voiceAgeFor(persona.age));
+  const accent = persona.voiceAccent?.trim().toLowerCase();
+  const candidates = await findCandidates(
+    gender,
+    preferredVoiceAge(persona.age),
+    accent,
+  );
   if (candidates.length === 0) {
     return process.env.ELEVENLABS_DEFAULT_VOICE_ID || null;
   }
@@ -122,7 +175,7 @@ export async function selectElevenLabsVoice(
     (voice) => voice.descriptive && descriptors.has(voice.descriptive.toLowerCase()),
   );
   const pool = preferred.length > 0 ? preferred : candidates;
-  return pool[Math.floor(Math.random() * pool.length)].voice_id;
+  return pickVoiceWithAccentVariation(pool, accent).voice_id;
 }
 
 /**

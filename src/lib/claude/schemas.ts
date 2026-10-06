@@ -28,6 +28,11 @@ export const personaSchema = {
     },
     // Matched against ElevenLabs library voices' descriptive labels.
     voiceDescriptors: { type: "array", items: { type: "string" } },
+    upbringing: { type: "string" },
+    voiceAccent: {
+      type: "string",
+      enum: ["american", "british", "australian", "irish", "indian", "african", "south african", "jamaican", "canadian", "italian", "french", "german", "spanish", "russian", "swedish"],
+    },
   },
   required: [
     "name",
@@ -45,6 +50,8 @@ export const personaSchema = {
     "voiceId",
     "voiceInstructions",
     "voiceDescriptors",
+    "upbringing",
+    "voiceAccent",
   ],
 } as const;
 

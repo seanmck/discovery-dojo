@@ -28,6 +28,10 @@ export interface Persona {
   gender?: PersonaGender;
   /** Single-word voice adjectives used to match an ElevenLabs library voice. */
   voiceDescriptors?: string[];
+  /** Where they grew up and any other languages/moves that shape how they speak. */
+  upbringing?: string;
+  /** Accent label (ElevenLabs library vocabulary) consistent with the upbringing. */
+  voiceAccent?: string;
   /** ElevenLabs voice chosen for this persona when TTS_PROVIDER=elevenlabs. */
   elevenLabsVoiceId?: string;
 }
