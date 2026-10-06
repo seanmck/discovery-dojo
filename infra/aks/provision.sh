@@ -118,6 +118,19 @@ if ! az network alb frontend show \
     --output none
 fi
 
+umami_frontend_name="${UMAMI_FRONTEND_NAME:-umami}"
+if ! az network alb frontend show \
+  --resource-group "$alb_resource_group" \
+  --alb-name "$alb_name" \
+  --name "$umami_frontend_name" \
+  --output none 2>/dev/null; then
+  az network alb frontend create \
+    --resource-group "$alb_resource_group" \
+    --alb-name "$alb_name" \
+    --name "$umami_frontend_name" \
+    --output none
+fi
+
 if az postgres flexible-server firewall-rule show \
   --resource-group "$postgres_resource_group" \
   --name "$postgres_name" \

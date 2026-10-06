@@ -4,8 +4,7 @@ metadata:
   name: umami
 spec:
   parentRefs:
-    - name: playground-gateway
-      namespace: gateway
+    - name: umami
       sectionName: https
   hostnames:
     - analytics.seanmck.dev

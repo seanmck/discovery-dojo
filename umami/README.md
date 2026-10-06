@@ -1,7 +1,8 @@
 # Umami analytics
 
 Self-hosted [Umami](https://umami.is) on `aks-playground`, served at
-`https://analytics.seanmck.dev` through the shared `playground-gateway`.
+`https://analytics.seanmck.dev` through its own `umami` Gateway and ALB frontend
+(the shared `playground-gateway` https listener is capped at 2 certificates).
 Deployed by the `umami` Argo CD application (`argocd/umami-application.yaml`).
 
 One instance serves every app; each app/environment is its own Umami
@@ -11,14 +12,16 @@ One instance serves every app; each app/environment is its own Umami
 ## One-time setup
 
 1. `./infra/aks/provision.sh` — federates the `umami` service account with the
-   shared managed identity.
+   shared managed identity and creates the `umami` ALB frontend.
 2. Create the database on the existing PostgreSQL server (Umami runs its own
    migrations on start):
    `az postgres flexible-server db create -g discovery-dojo-rg -s discovery-dojo-pg -d umami`
+2b. Allow-list `pgcrypto` in the server's `azure.extensions` parameter (Umami's
+   first migration needs it).
 3. Add Key Vault secrets in `seanmck-kv-playground`:
    - `umami-database-url` — `postgresql://USER:PASSWORD@discovery-dojo-pg.postgres.database.azure.com:5432/umami?sslmode=require`
    - `umami-app-secret` — `openssl rand -base64 32`
-4. Point `analytics.seanmck.dev` DNS at the gateway, then apply
+4. Point the `analytics` CNAME at the `umami` ALB frontend FQDN (`az network alb frontend show`), then apply
    `argocd/umami-application.yaml`.
 5. Log in (`admin` / `umami`), **change the password immediately**, then run
    `node scripts/umami-bootstrap-websites.mjs` to register the two websites.
