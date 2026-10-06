@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
-import { Target, LayoutDashboard, Plus, LogOut, LogIn, UserPlus } from "lucide-react";
+import { AppLogo } from "./AppLogo";
+import { LayoutDashboard, Plus, LogOut, LogIn, UserPlus } from "lucide-react";
 
 export function Header() {
   const { data: session } = useSession();
@@ -12,7 +13,7 @@ export function Header() {
     <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-sm shadow-sm">
       <div className="flex h-16 items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2 font-bold text-xl">
-          <Target className="h-6 w-6 text-primary" />
+          <AppLogo size={24} />
           <span className="hidden sm:inline">Discovery Dojo</span>
         </Link>
 
