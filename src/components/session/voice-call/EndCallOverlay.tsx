@@ -33,7 +33,7 @@ export function EndCallOverlay({
               End the interview?
             </div>
             <div className="text-sm leading-normal text-(--vc-panel-muted)">
-              You&apos;ll get a scorecard across 6 dimensions. This session
+              You&apos;ll get a scorecard across 7 dimensions. This session
               can&apos;t be resumed.
             </div>
             <div className="mt-2 flex justify-end gap-2">
@@ -61,7 +61,7 @@ export function EndCallOverlay({
               Analyzing your interview...
             </div>
             <div className="text-sm text-(--vc-panel-muted)">
-              Scoring across 6 dimensions — this may take a moment
+              Scoring across 7 dimensions — this may take a moment
             </div>
           </div>
         )}

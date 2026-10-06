@@ -32,7 +32,7 @@ No test framework is configured yet.
 
 1. User creates session with context seed + difficulty → API generates AI persona via Claude
 2. User conducts text interview → each message round-trips through Claude conversation prompt
-3. User ends session → Claude scores transcript across 6 dimensions → scorecard saved
+3. User ends session → Claude scores transcript across 6 technique dimensions plus depth → scorecard saved
 
 ### Key Directories
 
