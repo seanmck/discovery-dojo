@@ -5,6 +5,8 @@ import { generateStructuredResponse } from "@/lib/claude/client";
 import { buildPersonaGenerationPrompt } from "@/lib/claude/persona-prompt";
 import { personaSchema } from "@/lib/claude/schemas";
 import { generatePersonaPortrait } from "@/lib/openai/portrait";
+import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
+import { selectElevenLabsVoice } from "@/lib/elevenlabs/voices";
 import { z } from "zod";
 import type { Persona, Difficulty } from "@/types/session";
 
@@ -42,15 +44,23 @@ export async function POST(request: Request) {
     }
 
     // Generate persona via Claude
-    const { system, user } = buildPersonaGenerationPrompt(
+    const { system, user, gender } = buildPersonaGenerationPrompt(
       contextSeed,
       difficulty as Difficulty
     );
-    const persona = await generateStructuredResponse<Persona>(system, user, personaSchema, {
+    const generated = await generateStructuredResponse<Persona>(system, user, personaSchema, {
       maxTokens: 4096,
       workload: "persona",
       effort: "medium",
     });
+    const persona: Persona = { ...generated, gender };
+
+    // Voice sessions on ElevenLabs need a library voice matched to the persona.
+    // Best effort: if the lookup fails, the session page retries on load.
+    if (mode !== "TEXT" && isElevenLabsTTSEnabled()) {
+      const elevenLabsVoiceId = await selectElevenLabsVoice(persona);
+      if (elevenLabsVoiceId) persona.elevenLabsVoiceId = elevenLabsVoiceId;
+    }
 
     const greeting = `Hi, I'm ${persona.name}. I'm ${persona.occupation} at ${persona.company}. What did you want to chat about?`;
 

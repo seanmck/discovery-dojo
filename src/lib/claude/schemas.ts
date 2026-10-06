@@ -26,6 +26,8 @@ export const personaSchema = {
     voiceInstructions: {
       type: "string",
     },
+    // Matched against ElevenLabs library voices' descriptive labels.
+    voiceDescriptors: { type: "array", items: { type: "string" } },
   },
   required: [
     "name",
@@ -42,6 +44,7 @@ export const personaSchema = {
     "communicationStyle",
     "voiceId",
     "voiceInstructions",
+    "voiceDescriptors",
   ],
 } as const;
 

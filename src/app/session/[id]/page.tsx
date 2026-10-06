@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { InterviewView } from "@/components/session/InterviewView";
+import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
+import { ensurePersonaVoice } from "@/lib/elevenlabs/voices";
 import type { Mode, Persona } from "@/types/session";
 
 interface Props {
@@ -48,7 +50,17 @@ export default async function SessionPage({ params }: Props) {
     redirect(`/session/${id}/debrief`);
   }
 
-  const persona = interviewSession.persona as unknown as Persona;
+  const storedPersona = interviewSession.persona as unknown as Persona;
+  const persona =
+    interviewSession.mode === "TEXT"
+      ? storedPersona
+      : await ensurePersonaVoice(interviewSession.id, storedPersona).catch(
+          (err) => {
+            console.error("Persona voice selection failed:", err);
+            return storedPersona;
+          },
+        );
+  const useElevenLabs = isElevenLabsTTSEnabled();
   const personaImageUrl = interviewSession.personaImage
     ? `/api/sessions/${id}/persona-image`
     : null;
@@ -67,10 +79,14 @@ export default async function SessionPage({ params }: Props) {
       personaName={persona.name}
       personaOccupation={persona.occupation}
       personaCompany={persona.company}
-      personaVoiceId={persona.voiceId}
+      personaVoiceId={
+        useElevenLabs ? persona.elevenLabsVoiceId : persona.voiceId
+      }
       ttsProvider={process.env.TTS_PROVIDER}
-      ttsVoice={process.env.TTS_VOICE}
-      voiceInstructions={persona.voiceInstructions}
+      // TTS_VOICE and voiceInstructions are OpenAI-specific; ElevenLabs falls
+      // back to ELEVENLABS_DEFAULT_VOICE_ID server-side.
+      ttsVoice={useElevenLabs ? undefined : process.env.TTS_VOICE}
+      voiceInstructions={useElevenLabs ? undefined : persona.voiceInstructions}
       initialMessages={interviewSession.messages.map((message) => ({
         id: message.id,
         role: message.role as "USER" | "ASSISTANT",

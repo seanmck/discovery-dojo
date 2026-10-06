@@ -84,6 +84,8 @@ Session status flow: `SETUP` → `ACTIVE` → `COMPLETED`
 
 STT, TTS, and Avatar providers use a factory that reads `STT_PROVIDER`, `TTS_PROVIDER`, `AVATAR_PROVIDER` env vars. Default is `stub` (no-op). Each provider directory has `index.ts` (factory) and `stub.ts`.
 
+TTS: `TTS_PROVIDER=openai|elevenlabs` both use the browser-side `ServerTTSProvider`, which calls `/api/tts`; the route picks the backend. ElevenLabs voices are matched per persona (gender + age) from the ElevenLabs voice library in `src/lib/elevenlabs/voices.ts` and stored as `persona.elevenLabsVoiceId`.
+
 ## Environment
 
 Copy `.env.example` to `.env`. Required vars: `DATABASE_URL`, `AUTH_SECRET`. `ANTHROPIC_API_KEY` needed for Claude features. Provider keys optional (stubs used by default).

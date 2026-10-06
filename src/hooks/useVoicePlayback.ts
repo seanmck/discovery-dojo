@@ -21,12 +21,30 @@ interface UseVoicePlaybackOptions {
   playInitialMessage: boolean;
 }
 
+// Each chunk is synthesized as its own TTS request, and the voice model sets
+// pacing and intonation per request — so every chunk boundary is an audible
+// prosody reset. Keep the first chunk short enough to start speaking quickly,
+// then send the rest in larger pieces so a fragment like "Ha, so, honestly?"
+// is never voiced on its own.
+const FIRST_CHUNK_MIN_CHARS = 60;
+const CHUNK_MIN_CHARS = 250;
+// How much already-spoken text to send as context with each later chunk.
+const PREVIOUS_TEXT_MAX_CHARS = 1000;
+
 function takeCompleteSentence(buffer: string): [string | null, string] {
+  // The lookbehind keeps a "..." trail-off from counting as a sentence end.
+  // Requiring whitespace after the punctuation stops a still-streaming "..."
+  // from being cut at its first "."; the final sentence is flushed when the
+  // response finishes instead.
   const match = buffer.match(
-    /^([\s\S]*?[.!?](?:["')\]]*)?)(?=\s|$)(?:\s+|$)/,
+    /^([\s\S]*?(?<!\.)[.!?](?:["')\]]*)?)\s+/,
   );
   if (!match) return [null, buffer];
   return [match[1].trim(), buffer.slice(match[0].length)];
+}
+
+function joinText(...parts: string[]): string {
+  return parts.filter(Boolean).join(" ");
 }
 
 export function useVoicePlayback({
@@ -47,6 +65,10 @@ export function useVoicePlayback({
   const messageIdRef = useRef<string | null>(null);
   const processedLengthRef = useRef(0);
   const pendingTextRef = useRef("");
+  // Complete sentences waiting to reach the minimum chunk size.
+  const chunkTextRef = useRef("");
+  // Everything already queued for the current message.
+  const spokenTextRef = useRef("");
   const queueRef = useRef(Promise.resolve());
   const queuedItemsRef = useRef(0);
   const generationRef = useRef(0);
@@ -56,6 +78,8 @@ export function useVoicePlayback({
   const stop = useCallback(() => {
     generationRef.current += 1;
     pendingTextRef.current = "";
+    chunkTextRef.current = "";
+    spokenTextRef.current = "";
     queuedItemsRef.current = 0;
     getTTSProvider(ttsProvider, ttsVoice).stop();
     avatarProvider?.stop();
@@ -65,10 +89,15 @@ export function useVoicePlayback({
   const enqueue = useCallback(
     (text: string) => {
       const chunk = text.trim();
-      if (!chunk) return;
+      // Nothing speakable (e.g. stray punctuation) — don't spend a request on it.
+      if (!/[\p{L}\p{N}]/u.test(chunk)) return;
 
       const provider = getTTSProvider(ttsProvider, ttsVoice);
       if (!provider.isSupported()) return;
+
+      const previousText =
+        spokenTextRef.current.slice(-PREVIOUS_TEXT_MAX_CHARS) || undefined;
+      spokenTextRef.current = joinText(spokenTextRef.current, chunk);
 
       const generation = generationRef.current;
       queuedItemsRef.current += 1;
@@ -81,10 +110,12 @@ export function useVoicePlayback({
       // time and handled by the .catch below.
       const preparation =
         provider.prepare && provider.playPrepared
-          ? provider.prepare(chunk, personaVoiceId, ttsInstructions).then(
-              (prepared) => ({ ok: true as const, prepared }),
-              (error) => ({ ok: false as const, error }),
-            )
+          ? provider
+              .prepare(chunk, personaVoiceId, ttsInstructions, previousText)
+              .then(
+                (prepared) => ({ ok: true as const, prepared }),
+                (error) => ({ ok: false as const, error }),
+              )
           : null;
 
       queueRef.current = queueRef.current
@@ -96,7 +127,12 @@ export function useVoicePlayback({
             if (!result.ok) throw result.error;
             await provider.playPrepared!(result.prepared);
           } else {
-            await provider.speak(chunk, personaVoiceId, ttsInstructions);
+            await provider.speak(
+              chunk,
+              personaVoiceId,
+              ttsInstructions,
+              previousText,
+            );
           }
         })
         .catch((caughtError) => {
@@ -139,6 +175,8 @@ export function useVoicePlayback({
       messageIdRef.current = latestAssistant.id;
       processedLengthRef.current = 0;
       pendingTextRef.current = "";
+      chunkTextRef.current = "";
+      spokenTextRef.current = "";
       avatarSpokenMessageRef.current = null;
     }
 
@@ -165,12 +203,26 @@ export function useVoicePlayback({
       [sentence, pendingTextRef.current] = takeCompleteSentence(
         pendingTextRef.current,
       );
-      if (sentence) enqueue(sentence);
+      if (sentence) {
+        chunkTextRef.current = joinText(chunkTextRef.current, sentence);
+        const minChars = spokenTextRef.current
+          ? CHUNK_MIN_CHARS
+          : FIRST_CHUNK_MIN_CHARS;
+        if (chunkTextRef.current.length >= minChars) {
+          enqueue(chunkTextRef.current);
+          chunkTextRef.current = "";
+        }
+      }
     } while (sentence);
 
-    if (!isGenerating && pendingTextRef.current.trim()) {
-      enqueue(pendingTextRef.current);
+    if (!isGenerating) {
+      const remainder = joinText(
+        chunkTextRef.current,
+        pendingTextRef.current.trim(),
+      );
+      chunkTextRef.current = "";
       pendingTextRef.current = "";
+      if (remainder) enqueue(remainder);
     }
   }, [
     avatarProvider,
