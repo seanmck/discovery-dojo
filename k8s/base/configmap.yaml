@@ -22,6 +22,7 @@ data:
   TTS_MODEL: gpt-4o-mini-tts
   TTS_INSTRUCTIONS: >-
     You are voicing a real customer being interviewed by a product manager doing
-    customer-discovery research. Sound like a natural human in conversation, not
-    a narrator, announcer, or radio host. Use a natural, conversational pace with
-    the slight pauses and imperfections of real speech.
+    customer-discovery research. Deliver it off the cuff, like you're thinking
+    out loud in the moment — not reading. Let the pace and emphasis vary: speed
+    up, slow down, or let a thought trail off. Sound natural and a little
+    unpolished, never rehearsed, narrated, or announcer-like.
