@@ -17,6 +17,7 @@ import { getAvatarProvider } from "@/lib/providers/avatar";
 import type { AvatarProvider } from "@/lib/providers/types";
 import type { Mode, SessionMessage } from "@/types/session";
 import { getInitials } from "./voice-call/call-state";
+import { stripAudioTags } from "@/lib/audio-tags";
 
 interface InterviewViewProps {
   sessionId: string;
@@ -299,9 +300,9 @@ export function InterviewView({
         phase={phase}
         isUnmuted={isUnmuted}
         // The avatar speaks whole messages, so caption with the full text.
-        personaCaption={
-          ttsCaption || (avatarSpeaking ? (latestAssistant?.content ?? "") : "")
-        }
+        personaCaption={stripAudioTags(
+          ttsCaption || (avatarSpeaking ? (latestAssistant?.content ?? "") : ""),
+        )}
         interimTranscript={interimTranscript}
         messages={messages}
         interruptedIds={interruptedIds}

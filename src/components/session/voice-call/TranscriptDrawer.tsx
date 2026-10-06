@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Send, X } from "lucide-react";
 import { formatElapsed } from "../Timer";
 import type { SessionMessage } from "@/types/session";
+import { displayContent } from "@/lib/audio-tags";
 import type { CallLayout } from "./call-state";
 import type { Caption } from "./CallStage";
 
@@ -40,7 +41,9 @@ export function TranscriptDrawer({
   const scrollRef = useRef<HTMLDivElement>(null);
   const start = new Date(startedAt).getTime();
   // Assistant messages are created empty and stream in; skip until they have text.
-  const visible = messages.filter((message) => message.content);
+  const visible = messages
+    .map((message) => ({ ...message, content: displayContent(message) }))
+    .filter((message) => message.content);
   const lastContent = visible.at(-1)?.content;
 
   useEffect(() => {

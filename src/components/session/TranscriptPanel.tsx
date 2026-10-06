@@ -5,6 +5,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { MessageSquare } from "lucide-react";
 import type { SessionMessage } from "@/types/session";
+import { displayContent } from "@/lib/audio-tags";
 
 interface TranscriptPanelProps {
   messages: SessionMessage[];
@@ -100,8 +101,10 @@ export function TranscriptPanel({
                   : "bg-muted"
               }`}
             >
-              {message.content ? (
-                <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+              {displayContent(message) ? (
+                <p className="text-sm whitespace-pre-wrap">
+                  {displayContent(message)}
+                </p>
               ) : (
                 <div className="flex gap-1 py-1" aria-label="Thinking">
                   <div className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/40 [animation-delay:0ms]" />

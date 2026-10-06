@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { generateStructuredResponse } from "@/lib/claude/client";
 import { buildScoringPrompt } from "@/lib/claude/scoring-prompt";
+import { displayContent } from "@/lib/audio-tags";
 import { scorecardSchema } from "@/lib/claude/schemas";
 import type { Persona } from "@/types/session";
 import type { ScorecardData } from "@/types/scoring";
@@ -45,7 +46,8 @@ export async function POST(
     const persona = interviewSession.persona as unknown as Persona;
     const transcript = interviewSession.messages.map((m) => ({
       role: m.role,
-      content: m.content,
+      // Tags are voice cues; keep them out of the scorer's evidence quotes.
+      content: displayContent(m),
     }));
 
     // Generate scoring via Claude
