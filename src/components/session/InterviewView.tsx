@@ -8,14 +8,15 @@ import { useVoicePlayback } from "@/hooks/useVoicePlayback";
 import { TranscriptPanel } from "./TranscriptPanel";
 import { InterviewControls } from "./InterviewControls";
 import { Timer } from "./Timer";
-import { AudioVisualizer } from "./AudioVisualizer";
-import { AvatarView } from "./AvatarView";
+import { VoiceCallView } from "./voice-call/VoiceCallView";
+import type { CallPhase } from "./voice-call/call-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { getAvatarProvider } from "@/lib/providers/avatar";
 import type { AvatarProvider } from "@/lib/providers/types";
 import type { Mode, SessionMessage } from "@/types/session";
+import { getInitials } from "./voice-call/call-state";
 
 interface InterviewViewProps {
   sessionId: string;
@@ -69,14 +70,22 @@ export function InterviewView({
   const [avatarReady, setAvatarReady] = useState(false);
   const [avatarSpeaking, setAvatarSpeaking] = useState(false);
   const [wasInterrupted, setWasInterrupted] = useState(false);
+  const [interruptedIds, setInterruptedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const pendingUtteranceRef = useRef("");
   const interruptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isAudioMode = mode === "AUDIO" || mode === "VIDEO";
   const isVideoMode = mode === "VIDEO";
 
+  const latestAssistant = messages.findLast(
+    (message) => message.role === "ASSISTANT",
+  );
+
   const {
     isSpeaking: ttsSpeaking,
+    caption: ttsCaption,
     error: playbackError,
     stop: stopVoicePlayback,
   } = useVoicePlayback({
@@ -100,6 +109,14 @@ export function InterviewView({
     stopVoicePlayback();
     interruptResponse();
     setWasInterrupted(true);
+    // Only the persona's reply can be cut off; if it hasn't started yet,
+    // the last message is still the user's question.
+    const lastMessage = messages.at(-1);
+    const cutOffId =
+      lastMessage?.role === "ASSISTANT" ? lastMessage.id : undefined;
+    if (cutOffId) {
+      setInterruptedIds((current) => new Set(current).add(cutOffId));
+    }
     if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
     interruptTimerRef.current = setTimeout(() => {
       setWasInterrupted(false);
@@ -108,6 +125,7 @@ export function InterviewView({
     interruptResponse,
     isLoading,
     isSpeaking,
+    messages,
     stopVoicePlayback,
   ]);
 
@@ -138,7 +156,6 @@ export function InterviewView({
   });
 
   const {
-    isRecording,
     analyserNode,
     startRecording,
     stopRecording,
@@ -241,51 +258,84 @@ export function InterviewView({
     await toggleMute();
   }, [isUnmuted, startRecording, stopRecording, toggleMute]);
 
-  const voiceStatus = wasInterrupted
-    ? "Interrupted"
-    : isSpeaking
-      ? "Speaking"
-      : interimTranscript
-        ? "Listening to you"
-        : isLoading
-          ? "Thinking"
-          : isUnmuted
-            ? "Listening"
-            : "Microphone off";
+  // Typed questions barge in just like spoken ones.
+  const handleSendText = useCallback(
+    (text: string) => {
+      handleInterruption();
+      handleUtterance(text);
+    },
+    [handleInterruption, handleUtterance],
+  );
 
   const visibleError =
     error || sttError || microphoneError || playbackError;
+
+  if (isAudioMode) {
+    const phase: CallPhase =
+      isVideoMode && !avatarInitialized
+        ? "connecting"
+        : wasInterrupted
+          ? "interrupted"
+          : isSpeaking
+            ? "speaking"
+            : interimTranscript
+              ? "userTalking"
+              : isLoading
+                ? "thinking"
+                : isUnmuted
+                  ? "listening"
+                  : "idle";
+
+    return (
+      <VoiceCallView
+        isVideo={isVideoMode}
+        difficulty={difficulty}
+        startedAt={startedAt}
+        personaName={personaName}
+        personaOccupation={personaOccupation}
+        personaCompany={personaCompany}
+        personaImageUrl={personaImageUrl}
+        avatarStream={avatarStream}
+        phase={phase}
+        isUnmuted={isUnmuted}
+        // The avatar speaks whole messages, so caption with the full text.
+        personaCaption={
+          ttsCaption || (avatarSpeaking ? (latestAssistant?.content ?? "") : "")
+        }
+        interimTranscript={interimTranscript}
+        messages={messages}
+        interruptedIds={interruptedIds}
+        analyserNode={analyserNode}
+        error={visibleError}
+        isEnding={isEnding}
+        onMicToggle={handleMicToggle}
+        onSendText={handleSendText}
+        onEndSession={endSession}
+      />
+    );
+  }
 
   return (
     <div className="h-[calc(100vh-4rem)] bg-muted/20 sm:px-4 lg:px-6">
       <div className="relative mx-auto flex h-full w-full max-w-5xl flex-col bg-background sm:border-x">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-3">
-          {!isAudioMode && (
-            <>
-              <Avatar className="h-9 w-9 border">
-                {personaImageUrl && (
-                  <AvatarImage src={personaImageUrl} alt={personaName} />
-                )}
-                <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                  {personaName
-                    .split(" ")
-                    .map((word) => word[0])
-                    .join("")
-                    .toUpperCase()
-                    .slice(0, 2)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0">
-                <p className="text-sm font-medium leading-tight">
-                  {personaName}
-                </p>
-                <p className="text-xs text-muted-foreground truncate">
-                  {personaOccupation} at {personaCompany}
-                </p>
-              </div>
-            </>
-          )}
+          <Avatar className="h-9 w-9 border">
+            {personaImageUrl && (
+              <AvatarImage src={personaImageUrl} alt={personaName} />
+            )}
+            <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+              {getInitials(personaName)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="text-sm font-medium leading-tight">
+              {personaName}
+            </p>
+            <p className="text-xs text-muted-foreground truncate">
+              {personaOccupation} at {personaCompany}
+            </p>
+          </div>
           <Badge variant="outline">{difficulty}</Badge>
           <Badge variant="secondary">{mode}</Badge>
         </div>
@@ -297,29 +347,6 @@ export function InterviewView({
           <Alert variant="destructive">
             <AlertDescription>{visibleError}</AlertDescription>
           </Alert>
-        </div>
-      )}
-
-      {isAudioMode && (
-        <div className="flex items-center justify-center gap-6 border-b px-4 py-4">
-          <AvatarView
-            isSpeaking={isSpeaking}
-            imageUrl={personaImageUrl}
-            name={personaName}
-            occupation={personaOccupation}
-            company={personaCompany}
-            mediaStream={avatarStream}
-          />
-          <AudioVisualizer
-            analyserNode={analyserNode}
-            isActive={isRecording}
-          />
-        </div>
-      )}
-
-      {isAudioMode && interimTranscript && (
-        <div className="border-b bg-muted/30 px-4 py-1.5 text-xs italic text-muted-foreground">
-          {interimTranscript}...
         </div>
       )}
 
@@ -348,11 +375,6 @@ export function InterviewView({
         onEndSession={endSession}
         isLoading={isLoading}
         isEnding={isEnding}
-        isAudioMode={isAudioMode}
-        isUnmuted={isUnmuted}
-        isSpeaking={isSpeaking}
-        voiceStatus={voiceStatus}
-        onMicToggle={handleMicToggle}
       />
       </div>
     </div>
