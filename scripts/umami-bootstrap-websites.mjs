@@ -39,7 +39,9 @@ if (!login.ok) {
 const { token } = await login.json();
 
 for (const site of websites) {
-  if ((await api(`/api/websites/${site.id}`, { token })).ok) {
+  const existing = await api(`/api/websites/${site.id}`, { token });
+  // Umami answers 200 with a null body for unknown IDs.
+  if (existing.ok && (await existing.json())?.id === site.id) {
     console.log(`exists  ${site.name}`);
     continue;
   }
