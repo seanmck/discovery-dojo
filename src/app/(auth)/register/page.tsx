@@ -17,7 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Target } from "lucide-react";
+import { AppLogo } from "@/components/layout/AppLogo";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -75,7 +75,7 @@ export default function RegisterPage() {
       <Card className="relative w-full max-w-md animate-scale-in">
         <CardHeader className="text-center">
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Target className="h-6 w-6 text-primary" />
+            <AppLogo size={48} />
           </div>
           <CardTitle className="text-2xl">Create your account</CardTitle>
           <CardDescription>

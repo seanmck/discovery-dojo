@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Target, MessageSquare, BarChart3, Mic } from "lucide-react";
+import { AppLogo } from "@/components/layout/AppLogo";
+import { MessageSquare, BarChart3, Mic } from "lucide-react";
 
 export default function HomePage() {
   return (
@@ -13,7 +14,7 @@ export default function HomePage() {
         <div
           className="relative mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 shadow-lg shadow-primary/10 animate-fade-in"
         >
-          <Target className="h-8 w-8 text-primary" />
+          <AppLogo size={40} />
         </div>
         <h1
           className="relative mb-4 text-5xl font-bold tracking-tight animate-fade-in-up"

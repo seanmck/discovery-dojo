@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Send, Target } from "lucide-react";
+import { Send } from "lucide-react";
+import { AppLogo } from "@/components/layout/AppLogo";
 import { useMicLevel } from "@/hooks/useMicLevel";
 import { formatRemaining, useElapsedSeconds } from "../Timer";
 import type { SessionMessage } from "@/types/session";
@@ -200,7 +201,7 @@ export function VoiceCallView({
           title="Back to dashboard"
           className="flex items-center gap-3 rounded-md text-(--vc-fg) no-underline focus-visible:outline-2 focus-visible:outline-(--vc-accent)"
         >
-          <Target className="size-[22px] flex-none text-(--vc-accent)" />
+          <AppLogo size={22} />
           {!layout.compact && (
             <span className="text-sm font-semibold whitespace-nowrap">
               Discovery Dojo
