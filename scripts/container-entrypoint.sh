@@ -19,6 +19,7 @@ load_secret DATABASE_URL database-url
 load_secret AUTH_SECRET auth-secret
 load_secret ANTHROPIC_API_KEY anthropic-api-key
 load_secret OPENAI_API_KEY openai-api-key
+load_secret ELEVENLABS_API_KEY elevenlabs-api-key
 load_secret DEEPGRAM_API_KEY deepgram-api-key
 load_secret LIVEAVATAR_API_KEY liveavatar-api-key
 

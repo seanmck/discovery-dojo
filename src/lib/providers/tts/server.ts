@@ -1,7 +1,9 @@
 import type { PreparedSpeech, TextToSpeechProvider } from "../types";
 
-export class OpenAITTSProvider implements TextToSpeechProvider {
-  private voice: string;
+// Synthesizes speech through our /api/tts route, which calls whichever backend
+// TTS_PROVIDER selects (OpenAI or ElevenLabs) and streams back an MP3.
+export class ServerTTSProvider implements TextToSpeechProvider {
+  private voice: string | undefined;
   private audio: HTMLAudioElement | null = null;
   private degraded = false;
   private pendingResolve: (() => void) | null = null;
@@ -10,7 +12,8 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
   private inflight = new Set<AbortController>();
   private urls = new Set<string>();
 
-  constructor(voice: string = "coral") {
+  /** Default voice when a request names none; the route has its own fallback. */
+  constructor(voice?: string) {
     this.voice = voice;
   }
 
@@ -23,6 +26,7 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
     text: string,
     voice?: string,
     instructions?: string,
+    previousText?: string,
   ): Promise<PreparedSpeech> {
     if (!this.isSupported()) return { url: null };
 
@@ -37,6 +41,7 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
           text,
           voice: voice ?? this.voice,
           ...(instructions ? { instructions } : {}),
+          ...(previousText ? { previousText } : {}),
         }),
         signal: controller.signal,
       });
@@ -99,9 +104,10 @@ export class OpenAITTSProvider implements TextToSpeechProvider {
     text: string,
     voice?: string,
     instructions?: string,
+    previousText?: string,
   ): Promise<void> {
     if (!this.isSupported()) return;
-    const prepared = await this.prepare(text, voice, instructions);
+    const prepared = await this.prepare(text, voice, instructions, previousText);
     await this.playPrepared(prepared);
   }
 

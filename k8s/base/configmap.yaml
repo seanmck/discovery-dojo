@@ -13,6 +13,7 @@ data:
   ENABLE_AUDIO_MODE: "false"
   ENABLE_VIDEO_MODE: "false"
   # Runtime TTS selection — overridden per environment. Browser stub by default.
+  # stub | openai | elevenlabs
   TTS_PROVIDER: stub
   TTS_VOICE: coral
   # OpenAI TTS model + base delivery style (gpt-4o-mini-tts honors instructions).
@@ -20,6 +21,9 @@ data:
   # disposition/emotion (persona.voiceInstructions). Tunable without a rebuild —
   # edit and roll the deployment to pick up changes.
   TTS_MODEL: gpt-4o-mini-tts
+  # ElevenLabs model (when TTS_PROVIDER=elevenlabs). v4 Turbo is the low-latency
+  # variant of v4, suited to live back-and-forth.
+  ELEVENLABS_MODEL: eleven_v4_turbo
   TTS_INSTRUCTIONS: >-
     You are voicing a real customer being interviewed by a product manager doing
     customer-discovery research. Deliver it off the cuff, like you're thinking

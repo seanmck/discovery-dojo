@@ -20,7 +20,13 @@ export interface PreparedSpeech {
 }
 
 export interface TextToSpeechProvider {
-  speak(text: string, voice?: string, instructions?: string): Promise<void>;
+  /** `previousText` is what was already said in this reply, for continuity. */
+  speak(
+    text: string,
+    voice?: string,
+    instructions?: string,
+    previousText?: string,
+  ): Promise<void>;
   /**
    * Synthesize audio ahead of time without playing it, so the caller can
    * prefetch the next sentence while the current one is still playing and
@@ -31,6 +37,7 @@ export interface TextToSpeechProvider {
     text: string,
     voice?: string,
     instructions?: string,
+    previousText?: string,
   ): Promise<PreparedSpeech>;
   playPrepared?(prepared: PreparedSpeech): Promise<void>;
   stop(): void;

@@ -1,9 +1,9 @@
-import type { Difficulty } from "@/types/session";
+import type { Difficulty, PersonaGender } from "@/types/session";
 
 export function buildPersonaGenerationPrompt(
   contextSeed: string,
   difficulty: Difficulty
-): { system: string; user: string } {
+): { system: string; user: string; gender: PersonaGender } {
   const difficultyGuidance = {
     FRIENDLY: `
 This persona should be relatively open and willing to share. They:
@@ -50,7 +50,7 @@ Respond with ONLY a JSON object matching this exact structure (no markdown, no e
     "Caribbean", "Pacific Islander", "Central Asian", "Indigenous American",
   ];
   const nameHint = nameOrigins[Math.floor(Math.random() * nameOrigins.length)];
-  const genderHint = Math.random() < 0.5 ? "male" : "female";
+  const genderHint: PersonaGender = Math.random() < 0.5 ? "male" : "female";
 
   const user = `Create a detailed customer persona for a discovery interview practice session.
 
@@ -68,7 +68,8 @@ Field guidance:
 - backgroundDetails: additional context about their work environment, team, recent changes
 - communicationStyle: how they talk — formal/casual, verbose/terse, emotional/analytical
 - voiceId: pick the voice whose base timbre best fits this persona's age and gender (delivery/tone is set separately)
-- voiceInstructions: one or two sentences directing how this persona SOUNDS when speaking aloud (for a text-to-speech engine). Cover (a) tone/disposition matching their personality and how open vs. guarded/impatient they are at the ${difficulty} difficulty — including how they regard the interviewer, which can range from wary of anyone representing a vendor to genuinely glad to talk directly with the product team (especially existing or enthusiastic users) — and (b) any emotional coloring from their situation — mild frustration, enthusiasm, weariness, skepticism. Describe tone, emotion, pacing, and energy only; do NOT specify an accent. Examples: "Warm and unhurried, genuinely enthusiastic to talk to the product team, happy to ramble." / "Measured and matter-of-fact, mildly distracted." / "Clipped and a little impatient, with suppressed frustration about the recurring problem."`;
+- voiceInstructions: one or two sentences directing how this persona SOUNDS when speaking aloud (for a text-to-speech engine). Cover (a) tone/disposition matching their personality and how open vs. guarded/impatient they are at the ${difficulty} difficulty — including how they regard the interviewer, which can range from wary of anyone representing a vendor to genuinely glad to talk directly with the product team (especially existing or enthusiastic users) — and (b) any emotional coloring from their situation — mild frustration, enthusiasm, weariness, skepticism. Describe tone, emotion, pacing, and energy only; do NOT specify an accent. Examples: "Warm and unhurried, genuinely enthusiastic to talk to the product team, happy to ramble." / "Measured and matter-of-fact, mildly distracted." / "Clipped and a little impatient, with suppressed frustration about the recurring problem."
+- voiceDescriptors: 2-3 single lowercase words describing this persona's natural speaking voice, used to match a voice from a library — e.g. "warm", "calm", "upbeat", "casual", "confident", "deep", "soft", "raspy", "crisp", "relaxed". Describe the voice itself, not their mood in this interview.`;
 
-  return { system, user };
+  return { system, user, gender: genderHint };
 }
