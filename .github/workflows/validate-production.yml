@@ -1,0 +1,57 @@
+name: Validate production rollout
+
+# Runs when the standing production-promotion PR (opened by deploy.yml) is
+# merged. Manual promotions via promote-production.yml commit with [skip ci]
+# and validate inside that workflow instead.
+on:
+  push:
+    branches: [main]
+    paths:
+      - k8s/overlays/production/kustomization.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  validate-production:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL || 'https://dojo.seanmck.dev' }}
+    concurrency:
+      group: discovery-dojo-production-validation
+      cancel-in-progress: false
+    steps:
+      - name: Checkout merged commit
+        uses: actions/checkout@v4
+
+      - name: Read the promoted image tag
+        id: image
+        run: |
+          tag="$(sed -nE 's/^[[:space:]]+newTag: "?([0-9a-f]{40})"?$/\1/p' \
+            k8s/overlays/production/kustomization.yaml)"
+          node scripts/check-kustomize-image.mjs production "$tag"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for production rollout
+        env:
+          EXPECTED_VERSION: ${{ steps.image.outputs.tag }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://dojo.seanmck.dev' }}
+        run: |
+          for attempt in $(seq 1 60); do
+            response="$(curl --fail --silent --show-error \
+              "${PRODUCTION_URL}/api/health" || true)"
+            status="$(printf '%s' "$response" | jq -r '.status // empty')"
+            version="$(printf '%s' "$response" | jq -r '.version // empty')"
+
+            if [ "$status" = "ok" ] && [ "$version" = "$EXPECTED_VERSION" ]; then
+              echo "Production is healthy on ${EXPECTED_VERSION}."
+              exit 0
+            fi
+
+            echo "Waiting for production rollout (${attempt}/60): ${version:-unavailable}"
+            sleep 10
+          done
+
+          echo "Production did not become healthy on ${EXPECTED_VERSION}." >&2
+          exit 1
