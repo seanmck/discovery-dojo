@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { trackEvent } from "@/lib/analytics/umami";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,8 +40,10 @@ export default function LoginPage() {
     setLoading(false);
 
     if (result?.error) {
+      trackEvent("login_failed");
       setError("Invalid email or password");
     } else {
+      trackEvent("login_succeeded");
       router.push("/dashboard");
       router.refresh();
     }

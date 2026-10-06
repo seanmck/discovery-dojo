@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useInterview } from "@/hooks/useInterview";
+import { trackEvent } from "@/lib/analytics/umami";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
 import { useVoicePlayback } from "@/hooks/useVoicePlayback";
@@ -82,6 +83,37 @@ export function InterviewView({
   const isAudioMode = mode === "AUDIO" || mode === "VIDEO";
   const isVideoMode = mode === "VIDEO";
 
+  useEffect(() => {
+    trackEvent("interview_started", {
+      mode,
+      difficulty,
+      timed: durationMinutes !== null,
+      resumed: initialMessages.length > 1,
+    });
+    // Once per mount; props are stable for a session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Best-effort: fires when the tab is closed or navigated away mid-interview.
+  const messageCountRef = useRef(initialMessages.length);
+  const endingRef = useRef(false);
+  messageCountRef.current = messages.length;
+  endingRef.current = isEnding;
+  useEffect(() => {
+    const onPageHide = () => {
+      if (endingRef.current) return;
+      trackEvent("interview_abandoned", {
+        mode,
+        messageCount: messageCountRef.current,
+        elapsedSeconds: Math.floor(
+          (Date.now() - new Date(startedAt).getTime()) / 1000,
+        ),
+      });
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, [mode, startedAt]);
+
   const latestAssistant = messages.findLast(
     (message) => message.role === "ASSISTANT",
   );
@@ -108,6 +140,7 @@ export function InterviewView({
 
   const handleInterruption = useCallback(() => {
     if (!isSpeaking && !isLoading) return;
+    trackEvent("persona_interrupted", { mode });
 
     stopVoicePlayback();
     interruptResponse();
@@ -125,6 +158,7 @@ export function InterviewView({
       setWasInterrupted(false);
     }, 1200);
   }, [
+    mode,
     interruptResponse,
     isLoading,
     isSpeaking,
@@ -222,6 +256,7 @@ export function InterviewView({
         setAvatarInitialized(true);
       })
       .catch(() => {
+        trackEvent("interview_error", { source: "avatar" });
         setAvatarReady(false);
         setAvatarInitialized(true);
       });
@@ -254,12 +289,13 @@ export function InterviewView({
   const handleMicToggle = useCallback(async () => {
     if (!isUnmuted) {
       const microphoneReady = await startRecording();
+      trackEvent(microphoneReady ? "mic_enabled" : "mic_denied", { mode });
       if (!microphoneReady) return;
     } else {
       stopRecording();
     }
     await toggleMute();
-  }, [isUnmuted, startRecording, stopRecording, toggleMute]);
+  }, [isUnmuted, mode, startRecording, stopRecording, toggleMute]);
 
   // Typed questions barge in just like spoken ones.
   const handleSendText = useCallback(
@@ -269,6 +305,16 @@ export function InterviewView({
     },
     [handleInterruption, handleUtterance],
   );
+
+  useEffect(() => {
+    if (sttError) trackEvent("interview_error", { source: "speech_to_text" });
+  }, [sttError]);
+  useEffect(() => {
+    if (microphoneError) trackEvent("interview_error", { source: "microphone" });
+  }, [microphoneError]);
+  useEffect(() => {
+    if (playbackError) trackEvent("interview_error", { source: "voice_playback" });
+  }, [playbackError]);
 
   const visibleError =
     error || sttError || microphoneError || playbackError;

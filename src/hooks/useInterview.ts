@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
+import { trackEvent } from "@/lib/analytics/umami";
 import type { SessionMessage } from "@/types/session";
 
 interface UseInterviewOptions {
@@ -35,6 +36,8 @@ export function useInterview({
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isLoadingRef = useRef(false);
+  const messageCountRef = useRef(initialMessages.length);
+  messageCountRef.current = messages.length;
 
   const interruptResponse = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -73,6 +76,8 @@ export function useInterview({
           const data = await response.json().catch(() => ({}));
           throw new Error(data.error || "Failed to send message");
         }
+
+        trackEvent("message_sent");
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -135,6 +140,7 @@ export function useInterview({
           return;
         }
 
+        trackEvent("interview_error", { source: "message" });
         setError(
           caughtError instanceof Error
             ? caughtError.message
@@ -169,8 +175,12 @@ export function useInterview({
         throw new Error(data.error || "Failed to generate debrief");
       }
 
+      trackEvent("debrief_generated", {
+        messageCount: messageCountRef.current,
+      });
       window.location.href = `/session/${sessionId}/debrief`;
     } catch (caughtError) {
+      trackEvent("interview_error", { source: "debrief" });
       setError(
         caughtError instanceof Error
           ? caughtError.message

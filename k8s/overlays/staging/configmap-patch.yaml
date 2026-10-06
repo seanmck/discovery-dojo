@@ -8,3 +8,5 @@ data:
   ENABLE_AUDIO_MODE: "true"
   # Use ElevenLabs TTS in staging (requires the staging elevenlabs-api-key secret).
   TTS_PROVIDER: elevenlabs
+  UMAMI_WEBSITE_ID: 544a4ff0-d475-4766-9c31-0d3cc9a45060
+  UMAMI_DOMAINS: dojo-staging.seanmck.dev

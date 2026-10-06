@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { trackEvent } from "@/lib/analytics/umami";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -123,6 +124,7 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
       }
 
       const data = await res.json();
+      trackEvent("session_created", { difficulty, mode, timed });
       router.push(`/session/${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");

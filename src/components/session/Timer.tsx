@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Clock } from "lucide-react";
+import { trackEvent } from "@/lib/analytics/umami";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export function formatElapsed(seconds: number): string {
@@ -69,7 +70,13 @@ export function Timer({ startedAt, durationMinutes }: TimerProps) {
 /** Shown once the budget runs out. Owns its ticking so the parent doesn't re-render. */
 export function TimeUpNotice({ startedAt, durationMinutes }: TimerProps) {
   const elapsed = useElapsedSeconds(startedAt);
-  if (durationMinutes === null || elapsed < durationMinutes * 60) return null;
+  const timeUp = durationMinutes !== null && elapsed >= durationMinutes * 60;
+
+  useEffect(() => {
+    if (timeUp) trackEvent("interview_time_up", { durationMinutes });
+  }, [timeUp, durationMinutes]);
+
+  if (!timeUp) return null;
 
   return (
     <div className="px-4 pt-2">

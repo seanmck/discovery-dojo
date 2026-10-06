@@ -4,3 +4,5 @@ metadata:
   name: discovery-dojo-config
 data:
   AUTH_URL: https://dojo.seanmck.dev
+  UMAMI_WEBSITE_ID: 83c16b9a-84e7-46b4-9b8a-0da55c8791f2
+  UMAMI_DOMAINS: dojo.seanmck.dev

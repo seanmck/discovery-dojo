@@ -1,0 +1,18 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: umami
+spec:
+  parentRefs:
+    - name: umami
+      sectionName: https
+  hostnames:
+    - analytics.seanmck.dev
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: umami
+          port: 80
