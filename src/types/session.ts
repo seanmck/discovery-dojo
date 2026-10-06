@@ -4,6 +4,11 @@ export type SessionStatus = "SETUP" | "ACTIVE" | "COMPLETED";
 export type MessageRole = "USER" | "ASSISTANT";
 export type PersonaGender = "male" | "female";
 
+export const DURATION_OPTIONS = [10, 15, 20] as const;
+export type DurationMinutes = (typeof DURATION_OPTIONS)[number];
+/** Budget assumed for sessions created before durations were chosen at setup. */
+export const DEFAULT_DURATION_MINUTES: DurationMinutes = 15;
+
 export interface Persona {
   name: string;
   age: number;
@@ -40,6 +45,7 @@ export interface SessionConfig {
   contextSeed: string;
   difficulty: Difficulty;
   mode: Mode;
+  durationMinutes: DurationMinutes;
 }
 
 export interface InterviewSessionData {
@@ -48,6 +54,7 @@ export interface InterviewSessionData {
   difficulty: Difficulty;
   mode: Mode;
   status: SessionStatus;
+  durationMinutes: number | null;
   messages: SessionMessage[];
   startedAt: string | null;
   endedAt: string | null;

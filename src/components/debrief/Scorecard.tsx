@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DimensionScore } from "./DimensionScore";
+import { DepthReached } from "./DepthReached";
 import type { ScorecardData } from "@/types/scoring";
 
 interface ScorecardProps {
@@ -68,13 +69,24 @@ export function Scorecard({ scorecard }: ScorecardProps) {
           <div className={`text-6xl font-bold ${overallColor}`}>
             {animatedScore.toFixed(1)}
           </div>
-          <p className="text-sm text-muted-foreground">out of 5.0</p>
+          <p className="text-sm text-muted-foreground">
+            out of 5.0
+            {scorecard.depth && " · half depth reached, half technique"}
+          </p>
         </CardHeader>
       </Card>
 
+      {scorecard.depth && (
+        <div className="animate-fade-in-up" style={{ animationDelay: "100ms" }}>
+          <DepthReached depth={scorecard.depth} />
+        </div>
+      )}
+
       {/* Dimension Scores */}
       <div className="space-y-4">
-        <h3 className="text-lg font-semibold">Dimension Scores</h3>
+        <h3 className="text-lg font-semibold">
+          {scorecard.depth ? "Interview Technique" : "Dimension Scores"}
+        </h3>
         <div className="grid gap-4 md:grid-cols-2">
           {dimensions.map(([key, value], index) => (
             <div

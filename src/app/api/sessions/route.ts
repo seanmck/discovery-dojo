@@ -8,12 +8,23 @@ import { generatePersonaPortrait } from "@/lib/openai/portrait";
 import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 import { selectElevenLabsVoice } from "@/lib/elevenlabs/voices";
 import { z } from "zod";
-import type { Persona, Difficulty } from "@/types/session";
+import {
+  DEFAULT_DURATION_MINUTES,
+  DURATION_OPTIONS,
+  type Persona,
+  type Difficulty,
+} from "@/types/session";
 
 const createSessionSchema = z.object({
   contextSeed: z.string().min(10, "Context seed must be at least 10 characters"),
   difficulty: z.enum(["FRIENDLY", "REALISTIC", "TOUGH"]),
   mode: z.enum(["TEXT", "AUDIO", "VIDEO"]),
+  durationMinutes: z
+    .number()
+    .refine((n) => (DURATION_OPTIONS as readonly number[]).includes(n), {
+      message: `Duration must be one of ${DURATION_OPTIONS.join(", ")} minutes`,
+    })
+    .default(DEFAULT_DURATION_MINUTES),
 });
 
 export async function POST(request: Request) {
@@ -33,7 +44,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { contextSeed, difficulty, mode } = parsed.data;
+    const { contextSeed, difficulty, mode, durationMinutes } = parsed.data;
 
     // Reject disabled modes
     if (mode === "AUDIO" && process.env.ENABLE_AUDIO_MODE !== "true") {
@@ -72,6 +83,7 @@ export async function POST(request: Request) {
         contextSeed,
         difficulty,
         mode,
+        durationMinutes,
         status: "ACTIVE",
         persona: JSON.parse(JSON.stringify(persona)),
         startedAt: new Date(),

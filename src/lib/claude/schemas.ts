@@ -58,11 +58,43 @@ const dimensionScoreSchema = {
   required: ["score", "evidence", "explanation"],
 } as const;
 
+const depthLayerSchema = {
+  type: "object" as const,
+  properties: {
+    reached: { type: "boolean" },
+    evidence: { type: "string" },
+  },
+  required: ["reached", "evidence"],
+} as const;
+
+const depthSchema = {
+  type: "object" as const,
+  properties: {
+    story: depthLayerSchema,
+    hiddenNeeds: {
+      type: "array",
+      items: {
+        type: "object" as const,
+        properties: {
+          need: { type: "string" },
+          reached: { type: "boolean" },
+          evidence: { type: "string" },
+        },
+        required: ["need", "reached", "evidence"],
+      },
+    },
+    contradiction: depthLayerSchema,
+    explanation: { type: "string" },
+  },
+  required: ["story", "hiddenNeeds", "contradiction", "explanation"],
+} as const;
+
 export const scorecardSchema = {
   type: "object" as const,
   properties: {
     overallScore: { type: "number" },
     narrativeSummary: { type: "string" },
+    depth: depthSchema,
     dimensions: {
       type: "object" as const,
       properties: {
@@ -114,6 +146,7 @@ export const scorecardSchema = {
   required: [
     "overallScore",
     "narrativeSummary",
+    "depth",
     "dimensions",
     "highlightedMoments",
     "personaReveal",

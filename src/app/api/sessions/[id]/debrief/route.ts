@@ -5,10 +5,11 @@ import { generateStructuredResponse } from "@/lib/claude/client";
 import { buildScoringPrompt } from "@/lib/claude/scoring-prompt";
 import { scorecardSchema } from "@/lib/claude/schemas";
 import {
-  applyDepthGuardrail,
-  measureInterviewDepth,
-} from "@/lib/scoring/interview-depth";
-import type { Persona } from "@/types/session";
+  applyDepthToScores,
+  scoreDepth,
+  type RawDepthJudgement,
+} from "@/lib/scoring/depth";
+import { DEFAULT_DURATION_MINUTES, type Persona } from "@/types/session";
 import type { ScorecardData } from "@/types/scoring";
 
 export async function POST(
@@ -50,18 +51,36 @@ export async function POST(
     const transcript = interviewSession.messages.map((m) => ({
       role: m.role,
       content: m.content,
+      timestamp: m.timestamp,
     }));
+    const endedAt = new Date();
+    const startedAt = interviewSession.startedAt ?? interviewSession.createdAt;
+    const allottedMinutes =
+      interviewSession.durationMinutes ?? DEFAULT_DURATION_MINUTES;
 
-    // Generate scoring via Claude, then enforce the depth cap deterministically
-    const depth = measureInterviewDepth(transcript);
-    const { system, user } = buildScoringPrompt(persona, transcript, depth);
-    const rawResult = await generateStructuredResponse<
-      Omit<ScorecardData, "id">
-    >(system, user, scorecardSchema, {
-      workload: "scoring",
-      effort: "medium",
+    // Claude judges technique and which depth layers were reached; the depth
+    // score, technique ceiling and overall score are computed here.
+    const { system, user } = buildScoringPrompt(persona, transcript, {
+      startedAt,
+      allottedMinutes,
     });
-    const scoringResult = applyDepthGuardrail(rawResult, depth);
+    const { depth: depthJudgement, ...rawResult } =
+      await generateStructuredResponse<
+        Omit<ScorecardData, "id" | "depth"> & { depth: RawDepthJudgement }
+      >(system, user, scorecardSchema, {
+        workload: "scoring",
+        effort: "medium",
+      });
+    const depth = scoreDepth(
+      depthJudgement,
+      persona.hiddenNeeds.length,
+      allottedMinutes,
+      Math.min(
+        (endedAt.getTime() - startedAt.getTime()) / 1000,
+        allottedMinutes * 60
+      )
+    );
+    const scoringResult = { ...applyDepthToScores(rawResult, depth), depth };
 
     // Save scorecard
     const scorecard = await prisma.scorecard.create({
@@ -82,6 +101,7 @@ export async function POST(
         dimensionEvidence: JSON.parse(JSON.stringify(scoringResult.dimensions)),
         highlightedMoments: JSON.parse(JSON.stringify(scoringResult.highlightedMoments)),
         personaReveal: JSON.parse(JSON.stringify(scoringResult.personaReveal)),
+        depthAssessment: JSON.parse(JSON.stringify(depth)),
       },
     });
 
@@ -90,7 +110,7 @@ export async function POST(
       where: { id },
       data: {
         status: "COMPLETED",
-        endedAt: new Date(),
+        endedAt,
       },
     });
 

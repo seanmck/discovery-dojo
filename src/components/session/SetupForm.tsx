@@ -15,7 +15,13 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Smile, User, Shield } from "lucide-react";
-import type { Difficulty, Mode } from "@/types/session";
+import {
+  DEFAULT_DURATION_MINUTES,
+  DURATION_OPTIONS,
+  type Difficulty,
+  type DurationMinutes,
+  type Mode,
+} from "@/types/session";
 
 const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; description: string; color: string }[] = [
   {
@@ -47,6 +53,12 @@ const baseModes: { value: Mode; label: string; description: string }[] = [
   { value: "VIDEO", label: "Video Avatar", description: "Live video conversation" },
 ];
 
+const durationDescriptions: Record<DurationMinutes, string> = {
+  10: "Quick practice",
+  15: "Typical interview",
+  20: "Deep dive",
+};
+
 const loadingMessages = [
   "Crafting personality...",
   "Building backstory...",
@@ -69,6 +81,9 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
   const [contextSeed, setContextSeed] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty>("REALISTIC");
   const [mode, setMode] = useState<Mode>("TEXT");
+  const [durationMinutes, setDurationMinutes] = useState<DurationMinutes>(
+    DEFAULT_DURATION_MINUTES,
+  );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingMsgIndex, setLoadingMsgIndex] = useState(0);
@@ -96,7 +111,7 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
       const res = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contextSeed, difficulty, mode }),
+        body: JSON.stringify({ contextSeed, difficulty, mode, durationMinutes }),
       });
 
       if (!res.ok) {
@@ -169,6 +184,34 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Length */}
+          <div className="space-y-3">
+            <Label>Interview Length</Label>
+            <div className="grid grid-cols-3 gap-3">
+              {DURATION_OPTIONS.map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  onClick={() => setDurationMinutes(minutes)}
+                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
+                    durationMinutes === minutes
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-primary/50 hover:scale-[1.02]"
+                  }`}
+                >
+                  <span className="text-sm font-medium">{minutes} min</span>
+                  <span className="text-xs text-muted-foreground">
+                    {durationDescriptions[minutes]}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              You&apos;re scored on how deep you get in the time you choose.
+              Ending early leaves depth on the table.
+            </p>
           </div>
 
           {/* Mode */}

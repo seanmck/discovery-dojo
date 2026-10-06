@@ -62,6 +62,7 @@ model InterviewSession {
   contextSeed String     @db.Text
   difficulty  String     // FRIENDLY | REALISTIC | TOUGH
   mode        String     // TEXT | AUDIO | VIDEO
+  durationMinutes Int?   // Time budget chosen at setup; null on older sessions
   status      String     @default("SETUP") // SETUP | ACTIVE | COMPLETED
   persona        Json       // Full generated persona (hidden until debrief)
   personaImage     Bytes?    // Portrait image bytes from DALL-E
@@ -98,5 +99,6 @@ model Scorecard {
   dimensionEvidence      Json   // { dimension: { score, evidence, explanation } }
   highlightedMoments     Json   // [{ type, exchange, explanation, alternative }]
   personaReveal          Json   // Full persona with annotations
+  depthAssessment        Json?  // Depth reached vs. time budget; null on older scorecards
   createdAt              DateTime @default(now())
 }
