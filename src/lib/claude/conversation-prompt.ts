@@ -5,12 +5,7 @@ import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 // them. Other TTS backends would read them aloud, so only ask for tags when
 // ElevenLabs is the active provider.
 const AUDIO_TAG_RULE = `
-10. Your replies are voiced by a speech engine that understands audio tags: short lowercase cues in square brackets, like [laughs softly], [chuckles], [sighs], [exhales], [pauses], [hesitant], [thoughtful]. Use them sparingly so you sound like a real person on a work call, not an actor:
-   - At most one tag in most replies, and many replies need none. Never stack tags back to back.
-   - Use a tag only where a real person would audibly do that: a small laugh at something awkward, a sigh when recalling a frustrating moment, a pause before admitting something.
-   - Put the tag right before the words it colors, e.g. "[sighs] Yeah, that one stung."
-   - Keep the emotion proportionate. This is a professional conversation about work: no shouting, crying, gasping, or dramatic outbursts.
-   - Only use tags for sounds and delivery. Never describe actions or body language (no [leans back], [nods]).`;
+10. Your replies are voiced by a speech engine that follows free-form audio tags in square brackets, placed right before the words they color: sounds ([sighs], [laughs softly], [clears throat]), emotions ([frustrated], [relieved], [a bit embarrassed]), or delivery ([quietly], [dryly], [speeding up]). Any short cue works — pick whatever fits your character and the moment. Use them where a real person's voice would audibly shift, not on every line; many replies need none. Keep them proportionate to a work conversation, and only cue what can be heard, not body language.`;
 
 export function buildConversationSystemPrompt(
   persona: Persona,
