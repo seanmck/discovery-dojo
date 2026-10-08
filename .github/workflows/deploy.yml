@@ -3,6 +3,10 @@ name: Build, validate, and promote AKS image
 on:
   push:
     branches: [main]
+    # Merging the standing production-promotion PR only retags production; it
+    # must not rebuild the image or re-promote staging.
+    paths-ignore:
+      - k8s/overlays/production/kustomization.yaml
   workflow_dispatch:
 
 permissions:
@@ -161,6 +165,85 @@ jobs:
             echo
             echo "Validated image: \`${IMAGE_TAG}\`"
             echo
-            echo "Run the **Promote validated image to production** workflow"
-            echo "from \`main\` with this SHA when production deployment is approved."
+            echo "The standing **Promote to production** PR now targets this image;"
+            echo "merge it when production deployment is approved."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  propose-production:
+    if: github.ref == 'refs/heads/main'
+    needs: [build, validate-staging]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: discovery-dojo-production-proposal
+      cancel-in-progress: true
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Update the standing production promotion PR
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+          STAGING_URL: ${{ vars.STAGING_URL || 'https://dojo-staging.seanmck.dev' }}
+        run: |
+          proposal_branch="deploy/production/next"
+          manifest="k8s/overlays/production/kustomization.yaml"
+          existing_pr="$(gh pr list \
+            --head "$proposal_branch" \
+            --base main \
+            --state open \
+            --json number \
+            --jq '.[0].number')"
+
+          node scripts/set-kustomize-image.mjs production "$IMAGE_TAG"
+          if git diff --quiet -- "$manifest"; then
+            echo "Production already runs ${IMAGE_TAG}."
+            if [ -n "$existing_pr" ]; then
+              gh pr close "$existing_pr" --delete-branch \
+                --comment "Production already runs ${IMAGE_TAG}."
+            fi
+            exit 0
+          fi
+
+          # Everything this promotion ships, minus the automated deploy commits.
+          current_tag="$(git show "HEAD:${manifest}" |
+            sed -nE 's/^[[:space:]]+newTag: "?([0-9a-f]{40})"?$/\1/p')"
+          changes="$(git log --no-merges --invert-grep \
+            --grep='^chore(deploy):' \
+            --format='- %s (%h)' "${current_tag}..${IMAGE_TAG}" || true)"
+          short_tag="${IMAGE_TAG:0:7}"
+
+          {
+            echo "Promotes the image validated in staging, \`${IMAGE_TAG}\`, to production."
+            echo
+            echo "**Merging this PR is the production deployment.** Argo CD rolls out the"
+            echo "new tag and the *Validate production rollout* workflow waits for"
+            echo "production to report it as healthy."
+            echo
+            echo "### Changes since production (\`${current_tag:0:7}\`)"
+            echo
+            echo "${changes:-_No application commits._}"
+            echo
+            echo "Validated on ${STAGING_URL}. This PR updates itself whenever a newer"
+            echo "image passes staging validation."
+          } > "$RUNNER_TEMP/pr-body.md"
+
+          # No [skip ci]: the merge commit must trigger production validation.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$proposal_branch"
+          git add "$manifest"
+          git commit -m "chore(deploy): promote ${short_tag} to production"
+          git push --force origin "HEAD:${proposal_branch}"
+
+          title="chore(deploy): promote ${short_tag} to production"
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" --title "$title" \
+              --body-file "$RUNNER_TEMP/pr-body.md"
+          else
+            gh pr create --base main --head "$proposal_branch" \
+              --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
+          fi

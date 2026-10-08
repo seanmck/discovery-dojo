@@ -102,10 +102,16 @@ image is promoted through both environments.
 
 On `main`, the deployment workflow publishes one immutable image, promotes it
 through a staging deployment PR, and waits for `/api/health` to report the
-matching Git SHA. To approve production, run **Promote validated image to
+matching Git SHA. Each validated image then updates a standing
+`deploy/production/next` PR that retargets production at that SHA and lists the
+commits it would ship. To approve production, merge that PR: Argo CD rolls out
+the new tag and **Validate production rollout** waits for `/api/health` to
+report it. Merging it does not rebuild the image or re-promote staging.
+
+To promote a specific SHA instead, run **Promote validated image to
 production** from `main` and supply the SHA recorded in the staging workflow
-summary. The production workflow revalidates that SHA against staging before
-opening and merging the production deployment PR.
+summary. That workflow revalidates the SHA against staging before opening and
+merging the production deployment PR.
 
 ## 5. Bootstrap Argo CD
 
