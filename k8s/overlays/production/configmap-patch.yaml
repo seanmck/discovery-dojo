@@ -4,5 +4,10 @@ metadata:
   name: discovery-dojo-config
 data:
   AUTH_URL: https://dojo.seanmck.dev
+  # Voice mode (audio interviews) is on in production.
+  ENABLE_AUDIO_MODE: "true"
+  # ElevenLabs TTS, keyed by the shared elevenlabs-api-key secret — see
+  # secret-provider-class-patch.yaml.
+  TTS_PROVIDER: elevenlabs
   UMAMI_WEBSITE_ID: 83c16b9a-84e7-46b4-9b8a-0da55c8791f2
   UMAMI_DOMAINS: dojo.seanmck.dev
