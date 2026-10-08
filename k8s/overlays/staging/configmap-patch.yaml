@@ -4,9 +4,9 @@ metadata:
   name: discovery-dojo-config
 data:
   AUTH_URL: https://dojo-staging.seanmck.dev
-  # Voice mode enabled in staging only (production inherits base default "false").
+  # Voice mode is on in staging and production (base default is "false").
   ENABLE_AUDIO_MODE: "true"
-  # Use ElevenLabs TTS in staging (requires the staging elevenlabs-api-key secret).
+  # ElevenLabs TTS; the elevenlabs-api-key secret is shared with production.
   TTS_PROVIDER: elevenlabs
   UMAMI_WEBSITE_ID: 544a4ff0-d475-4766-9c31-0d3cc9a45060
   UMAMI_DOMAINS: dojo-staging.seanmck.dev
