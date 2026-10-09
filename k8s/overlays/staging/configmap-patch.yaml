@@ -8,5 +8,7 @@ data:
   ENABLE_AUDIO_MODE: "true"
   # ElevenLabs TTS; the elevenlabs-api-key secret is shared with production.
   TTS_PROVIDER: elevenlabs
+  # Trying streamed voice in staging before production (base default "false").
+  ELEVENLABS_TTS_STREAMING: "true"
   UMAMI_WEBSITE_ID: 544a4ff0-d475-4766-9c31-0d3cc9a45060
   UMAMI_DOMAINS: dojo-staging.seanmck.dev

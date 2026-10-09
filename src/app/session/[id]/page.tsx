@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { InterviewView } from "@/components/session/InterviewView";
 import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
+import { isElevenLabsStreamingEnabled } from "@/lib/elevenlabs/speech-stream";
 import { ensurePersonaVoice } from "@/lib/elevenlabs/voices";
 import type { Mode, Persona } from "@/types/session";
 
@@ -88,6 +89,10 @@ export default async function SessionPage({ params }: Props) {
       // TTS_VOICE and voiceInstructions are OpenAI-specific; ElevenLabs falls
       // back to ELEVENLABS_DEFAULT_VOICE_ID server-side.
       ttsVoice={useElevenLabs ? undefined : process.env.TTS_VOICE}
+      // Must match the message route, which streams voice for AUDIO only.
+      ttsStreaming={
+        interviewSession.mode === "AUDIO" && isElevenLabsStreamingEnabled()
+      }
       voiceInstructions={useElevenLabs ? undefined : persona.voiceInstructions}
       initialMessages={interviewSession.messages.map((message) => ({
         id: message.id,

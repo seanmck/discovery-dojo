@@ -2,11 +2,14 @@
 
 import { useState, useCallback, useRef } from "react";
 import { trackEvent } from "@/lib/analytics/umami";
+import type { VoiceStreamEvent } from "@/lib/voice-stream";
 import type { SessionMessage } from "@/types/session";
 
 interface UseInterviewOptions {
   sessionId: string;
   initialMessages: SessionMessage[];
+  /** Receives a reply's streamed voice, when the server sends one. */
+  onVoiceStreamEvent?: (event: VoiceStreamEvent) => void;
 }
 
 interface UseInterviewReturn {
@@ -24,11 +27,13 @@ type StreamEvent =
   | { type: "assistant_start"; message: SessionMessage }
   | { type: "assistant_delta"; id: string; delta: string }
   | { type: "assistant_done"; message: SessionMessage }
+  | VoiceStreamEvent
   | { type: "error"; error: string };
 
 export function useInterview({
   sessionId,
   initialMessages,
+  onVoiceStreamEvent,
 }: UseInterviewOptions): UseInterviewReturn {
   const [messages, setMessages] = useState<SessionMessage[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
@@ -38,6 +43,8 @@ export function useInterview({
   const isLoadingRef = useRef(false);
   const messageCountRef = useRef(initialMessages.length);
   messageCountRef.current = messages.length;
+  const onVoiceStreamEventRef = useRef(onVoiceStreamEvent);
+  onVoiceStreamEventRef.current = onVoiceStreamEvent;
 
   const interruptResponse = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -109,6 +116,12 @@ export function useInterview({
                   message.id === event.message.id ? event.message : message,
                 ),
               );
+              break;
+            case "assistant_audio_start":
+            case "assistant_audio":
+            case "assistant_audio_done":
+            case "assistant_audio_error":
+              onVoiceStreamEventRef.current?.(event);
               break;
             case "error":
               throw new Error(event.error);
