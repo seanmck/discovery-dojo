@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Send } from "lucide-react";
 import { AppLogo } from "@/components/layout/AppLogo";
+import { useElementSize } from "@/hooks/useElementSize";
 import { useMicLevel } from "@/hooks/useMicLevel";
 import { formatRemaining, useElapsedSeconds } from "../Timer";
 import type { SessionMessage } from "@/types/session";
@@ -40,28 +41,6 @@ interface VoiceCallViewProps {
   onMicToggle: () => void;
   onSendText: (text: string) => void;
   onEndSession: () => void;
-}
-
-function useElementSize(ref: React.RefObject<HTMLElement | null>) {
-  const [size, setSize] = useState({ width: 1280, height: 800 });
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = Math.round(entry.contentRect.width);
-      const height = Math.round(entry.contentRect.height);
-      setSize((current) =>
-        current.width === width && current.height === height
-          ? current
-          : { width, height },
-      );
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-
-  return size;
 }
 
 export function VoiceCallView({
