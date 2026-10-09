@@ -17,6 +17,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { getAvatarProvider } from "@/lib/providers/avatar";
 import type { AvatarProvider } from "@/lib/providers/types";
 import type { Mode, SessionMessage } from "@/types/session";
+import type { VoiceStreamEvent } from "@/lib/voice-stream";
 import { getInitials } from "./voice-call/call-state";
 import { stripAudioTags } from "@/lib/audio-tags";
 
@@ -34,6 +35,8 @@ interface InterviewViewProps {
   personaVoiceId?: string;
   ttsProvider?: string;
   ttsVoice?: string;
+  /** Replies' voice streams in with their text (ElevenLabs, audio mode). */
+  ttsStreaming?: boolean;
   voiceInstructions?: string;
   initialMessages: SessionMessage[];
 }
@@ -51,9 +54,15 @@ export function InterviewView({
   personaVoiceId,
   ttsProvider,
   ttsVoice,
+  ttsStreaming,
   voiceInstructions,
   initialMessages,
 }: InterviewViewProps) {
+  // Streamed voice arrives with the message stream (useInterview) but plays
+  // through useVoicePlayback, which needs the messages; bridge with a ref.
+  const voiceStreamHandlerRef = useRef<
+    ((event: VoiceStreamEvent) => void) | null
+  >(null);
   const {
     messages,
     isLoading,
@@ -62,7 +71,11 @@ export function InterviewView({
     interruptResponse,
     endSession,
     isEnding,
-  } = useInterview({ sessionId, initialMessages });
+  } = useInterview({
+    sessionId,
+    initialMessages,
+    onVoiceStreamEvent: (event) => voiceStreamHandlerRef.current?.(event),
+  });
   const [personaImageUrl, setPersonaImageUrl] = useState(
     initialPersonaImageUrl,
   );
@@ -123,6 +136,7 @@ export function InterviewView({
     caption: ttsCaption,
     error: playbackError,
     stop: stopVoicePlayback,
+    handleVoiceStreamEvent,
   } = useVoicePlayback({
     enabled: isAudioMode,
     messages,
@@ -130,12 +144,16 @@ export function InterviewView({
     personaVoiceId,
     ttsProvider,
     ttsVoice,
+    streaming: ttsStreaming,
     ttsInstructions: voiceInstructions,
     avatarProvider,
     avatarInitialized,
     avatarReady,
     playInitialMessage: initialMessages.length === 1,
   });
+  useEffect(() => {
+    voiceStreamHandlerRef.current = handleVoiceStreamEvent;
+  }, [handleVoiceStreamEvent]);
   const isSpeaking = avatarSpeaking || ttsSpeaking;
 
   const handleInterruption = useCallback(() => {

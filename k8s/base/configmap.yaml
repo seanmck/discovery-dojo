@@ -27,6 +27,10 @@ data:
   # ElevenLabs model (when TTS_PROVIDER=elevenlabs). v4 Turbo is the low-latency
   # variant of v4, suited to live back-and-forth.
   ELEVENLABS_MODEL: eleven_v4_turbo
+  # Stream each audio-interview reply's voice as one generation over the
+  # ElevenLabs WebSocket while Claude writes it, instead of per-sentence HTTP
+  # requests: speech starts sooner and the accent can't drift between chunks.
+  ELEVENLABS_TTS_STREAMING: "false"
   TTS_INSTRUCTIONS: >-
     You are voicing a real customer being interviewed by a product manager doing
     customer-discovery research. Deliver it off the cuff, like you're thinking

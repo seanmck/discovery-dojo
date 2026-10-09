@@ -3,6 +3,11 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { streamConversationResponse } from "@/lib/claude/client";
 import { buildConversationSystemPrompt } from "@/lib/claude/conversation-prompt";
+import {
+  isElevenLabsStreamingEnabled,
+  SpeechStream,
+} from "@/lib/elevenlabs/speech-stream";
+import type { VoiceStreamEvent } from "@/lib/voice-stream";
 import type { Persona, Difficulty } from "@/types/session";
 import { z } from "zod";
 
@@ -15,6 +20,8 @@ type StreamEvent =
   | { type: "assistant_start"; message: SerializedMessage }
   | { type: "assistant_delta"; id: string; delta: string }
   | { type: "assistant_done"; message: SerializedMessage }
+  // Voice for audio interviews, streamed alongside the text (see SpeechStream).
+  | VoiceStreamEvent
   | { type: "error"; error: string };
 
 interface SerializedMessage {
@@ -126,6 +133,20 @@ export async function POST(
         message: serializeMessage(assistantMessage),
       });
 
+      const id = assistantMessage.id;
+      // Video interviews are voiced by the avatar, and text ones aren't voiced.
+      const speech =
+        interviewSession.mode === "AUDIO" &&
+        persona.elevenLabsVoiceId &&
+        isElevenLabsStreamingEnabled()
+          ? new SpeechStream(persona.elevenLabsVoiceId, (chunk) =>
+              enqueue({ type: "assistant_audio", id, ...chunk }),
+            )
+          : null;
+      const closeSpeech = () => speech?.close();
+      request.signal.addEventListener("abort", closeSpeech);
+      if (speech) enqueue({ type: "assistant_audio_start", id });
+
       try {
         const claudeStream = streamConversationResponse(
           buildConversationSystemPrompt(persona, difficulty),
@@ -135,9 +156,10 @@ export async function POST(
 
         claudeStream.on("text", (delta) => {
           responseText += delta;
+          speech?.sendText(delta);
           enqueue({
             type: "assistant_delta",
-            id: assistantMessage.id,
+            id,
             delta,
           });
         });
@@ -145,7 +167,7 @@ export async function POST(
         await claudeStream.done();
 
         const savedMessage = await prisma.message.update({
-          where: { id: assistantMessage.id },
+          where: { id },
           data: { content: responseText.trim() },
         });
 
@@ -153,6 +175,20 @@ export async function POST(
           type: "assistant_done",
           message: serializeMessage(savedMessage),
         });
+
+        if (speech) {
+          // Audio trails the text slightly; keep the response open until the
+          // last of it arrives. A voice failure falls back to client-side TTS.
+          try {
+            await speech.finish();
+            enqueue({ type: "assistant_audio_done", id });
+          } catch (speechError) {
+            if (!request.signal.aborted) {
+              console.error("Speech stream failed:", speechError);
+              enqueue({ type: "assistant_audio_error", id });
+            }
+          }
+        }
       } catch (error) {
         if (responseText.trim()) {
           await prisma.message.update({
@@ -170,6 +206,8 @@ export async function POST(
           enqueue({ type: "error", error: "Failed to process message" });
         }
       } finally {
+        request.signal.removeEventListener("abort", closeSpeech);
+        closeSpeech();
         close();
       }
     },

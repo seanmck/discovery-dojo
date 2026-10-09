@@ -90,6 +90,8 @@ STT, TTS, and Avatar providers use a factory that reads `STT_PROVIDER`, `TTS_PRO
 
 TTS: `TTS_PROVIDER=openai|elevenlabs` both use the browser-side `ServerTTSProvider`, which calls `/api/tts`; the route picks the backend. ElevenLabs voices are matched per persona (gender + age) from the ElevenLabs voice library in `src/lib/elevenlabs/voices.ts` and stored as `persona.elevenLabsVoiceId`.
 
+With `ELEVENLABS_TTS_STREAMING=true`, AUDIO-mode replies skip `/api/tts`: the message route feeds Claude's text into one ElevenLabs WebSocket per reply (`src/lib/elevenlabs/speech-stream.ts`) and streams PCM audio back as extra NDJSON events, played by `StreamingSpeechPlayer` (Web Audio). One generation per reply keeps the accent from drifting between separately synthesized chunks. Replies without a stream (the greeting, or a failed stream) are voiced whole through `/api/tts`.
+
 ## Environment
 
 Copy `.env.example` to `.env`. Required vars: `DATABASE_URL`, `AUTH_SECRET`. `ANTHROPIC_API_KEY` needed for Claude features. Provider keys optional (stubs used by default).
