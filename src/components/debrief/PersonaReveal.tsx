@@ -14,12 +14,72 @@ import {
   AvatarFallback,
 } from "@/components/ui/avatar";
 import type { Persona } from "@/types/session";
+import {
+  ESCALATION_LAYER_KEYS,
+  ESCALATION_LAYER_LABELS,
+  type EscalationPersonaDetails,
+} from "@/types/escalation";
 import { Briefcase, Eye, EyeOff } from "lucide-react";
 
 interface PersonaRevealProps {
   persona: Persona;
   annotations: string[];
   imageUrl: string | null;
+}
+
+function EscalationReveal({
+  details,
+  story,
+}: {
+  details: EscalationPersonaDetails;
+  story: string;
+}) {
+  return (
+    <>
+      <div>
+        <div className="mb-2 flex items-center gap-2">
+          <Eye className="h-4 w-4 text-muted-foreground" />
+          <span className="text-xs font-medium text-muted-foreground uppercase">
+            What they demanded first
+          </span>
+        </div>
+        <p className="text-sm">{details.surfaceDemand}</p>
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center gap-2">
+          <EyeOff className="h-4 w-4 text-muted-foreground" />
+          <span className="text-xs font-medium text-muted-foreground uppercase">
+            Hidden layers
+          </span>
+        </div>
+        <dl className="space-y-2.5 text-sm">
+          {ESCALATION_LAYER_KEYS.map((key) => (
+            <div key={key}>
+              <dt className="font-medium">{ESCALATION_LAYER_LABELS[key]}</dt>
+              <dd className="text-muted-foreground">{details.layers[key]}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <Separator />
+
+      <div>
+        <p className="mb-2 text-xs font-medium text-muted-foreground uppercase">
+          How they ran the product
+        </p>
+        <p className="text-sm leading-relaxed">{details.howTheyRunIt}</p>
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs font-medium text-muted-foreground uppercase">
+          Their account of the incident
+        </p>
+        <p className="text-sm leading-relaxed whitespace-pre-wrap">{story}</p>
+      </div>
+    </>
+  );
 }
 
 function getInitials(name: string): string {
@@ -77,6 +137,10 @@ export function PersonaReveal({ persona, annotations, imageUrl }: PersonaRevealP
 
           <Separator />
 
+          {persona.escalation ? (
+            <EscalationReveal details={persona.escalation} story={persona.specificStory} />
+          ) : (
+          <>
           {/* Surface Needs */}
           <div>
             <div className="mb-2 flex items-center gap-2">
@@ -131,6 +195,8 @@ export function PersonaReveal({ persona, annotations, imageUrl }: PersonaRevealP
                 ))}
               </ul>
             </div>
+          )}
+          </>
           )}
         </CardContent>
       </Card>

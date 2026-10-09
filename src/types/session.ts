@@ -1,3 +1,8 @@
+import type { EscalationPersonaDetails } from "./escalation";
+
+/** DISCOVERY: open problem-space interview. ESCALATION: a customer calls after
+ *  an incident; the interviewer explains what happened and rebuilds trust. */
+export type Scenario = "DISCOVERY" | "ESCALATION";
 export type Difficulty = "FRIENDLY" | "REALISTIC" | "TOUGH";
 export type Mode = "TEXT" | "AUDIO" | "VIDEO";
 export type SessionStatus = "SETUP" | "ACTIVE" | "COMPLETED";
@@ -34,6 +39,8 @@ export interface Persona {
   voiceAccent?: string;
   /** ElevenLabs voice chosen for this persona when TTS_PROVIDER=elevenlabs. */
   elevenLabsVoiceId?: string;
+  /** Present only on ESCALATION personas. */
+  escalation?: EscalationPersonaDetails;
 }
 
 export interface SessionMessage {
@@ -44,6 +51,7 @@ export interface SessionMessage {
 }
 
 export interface SessionConfig {
+  scenario: Scenario;
   contextSeed: string;
   difficulty: Difficulty;
   mode: Mode;
@@ -53,6 +61,7 @@ export interface SessionConfig {
 
 export interface InterviewSessionData {
   id: string;
+  scenario: Scenario;
   contextSeed: string;
   difficulty: Difficulty;
   mode: Mode;

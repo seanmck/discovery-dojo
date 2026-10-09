@@ -6,14 +6,39 @@ import {
   TIMED_DURATION_MINUTES,
   type Difficulty,
   type Mode,
+  type Scenario,
 } from "@/types/session";
 
-const STEPS = [
-  "Crafting personality",
-  "Building backstory",
-  "Setting the scene",
-  "Preparing interview",
-];
+const STEPS: Record<Scenario, string[]> = {
+  DISCOVERY: [
+    "Crafting personality",
+    "Building backstory",
+    "Setting the scene",
+    "Preparing interview",
+  ],
+  ESCALATION: [
+    "Writing the incident",
+    "Drafting your brief and RCA",
+    "Creating the customer",
+    "Preparing the call",
+  ],
+};
+
+const COPY: Record<Scenario, { working: string; ready: string; next: string; seconds: number }> = {
+  DISCOVERY: {
+    working: "Setting up your interview",
+    ready: "Your interviewee is ready",
+    next: "Starting interview…",
+    seconds: 10,
+  },
+  // Two generation steps: the incident, then the customer built from it.
+  ESCALATION: {
+    working: "Setting up your escalation",
+    ready: "Your brief is ready",
+    next: "Opening your brief…",
+    seconds: 55,
+  },
+};
 
 const DIFFICULTY: Record<Difficulty, { label: string; dot: string }> = {
   FRIENDLY: { label: "Friendly", dot: "bg-emerald-500" },
@@ -32,6 +57,7 @@ const RING_RADIUS = 62;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 interface SetupLoadingProps {
+  scenario?: Scenario;
   contextSeed: string;
   difficulty: Difficulty;
   mode: Mode;
@@ -43,14 +69,17 @@ interface SetupLoadingProps {
 }
 
 export function SetupLoading({
+  scenario = "DISCOVERY",
   contextSeed,
   difficulty,
   mode,
   timed,
   done = false,
-  expectedSeconds = 10,
+  expectedSeconds = COPY[scenario].seconds,
 }: SetupLoadingProps) {
   const [elapsed, setElapsed] = useState(0);
+  const steps = STEPS[scenario];
+  const copy = COPY[scenario];
 
   useEffect(() => {
     if (done) return;
@@ -69,8 +98,8 @@ export function SetupLoading({
     ? 1
     : 0.95 * Math.min(1, (1 - Math.exp((-3 * elapsed) / expectedSeconds)) / k);
   const stepIdx = done
-    ? STEPS.length
-    : Math.min(STEPS.length - 1, Math.floor(elapsed / (expectedSeconds / STEPS.length)));
+    ? steps.length
+    : Math.min(steps.length - 1, Math.floor(elapsed / (expectedSeconds / steps.length)));
   const diff = DIFFICULTY[difficulty];
 
   return (
@@ -113,19 +142,19 @@ export function SetupLoading({
       {/* Headline */}
       <div className="flex flex-col items-center gap-1.5 text-center">
         <span className="font-mono text-[11px] uppercase tracking-widest text-primary">
-          {done ? "Ready" : "Setting up your interview"}
+          {done ? "Ready" : copy.working}
         </span>
         <h2 key={stepIdx} className="text-2xl font-semibold tracking-tight animate-fade-in">
-          {done ? "Your interviewee is ready" : `${STEPS[stepIdx]}…`}
+          {done ? copy.ready : `${steps[stepIdx]}…`}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {done ? "Starting interview…" : `Usually takes about ${expectedSeconds} seconds`}
+          {done ? copy.next : `Usually takes about ${expectedSeconds} seconds`}
         </p>
       </div>
 
       {/* Steps */}
       <ol className="flex w-full max-w-[300px] flex-col gap-3">
-        {STEPS.map((label, i) => {
+        {steps.map((label, i) => {
           const complete = i < stepIdx;
           const active = i === stepIdx;
           return (

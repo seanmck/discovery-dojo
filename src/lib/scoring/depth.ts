@@ -16,7 +16,7 @@ export interface RawDepthJudgement {
  * interview only credits depth reached before the deadline; typing is slower
  * than speaking, so timed text interviews are held to a lower bar.
  */
-function expectedShareOfDepth(timed: boolean, mode: Mode): number {
+export function expectedShareOfDepth(timed: boolean, mode: Mode): number {
   return timed && mode === "TEXT" ? 0.6 : 0.8;
 }
 

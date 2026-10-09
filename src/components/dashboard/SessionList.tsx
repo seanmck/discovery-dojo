@@ -10,9 +10,13 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MessageSquare, Calendar, ArrowRight } from "lucide-react";
+import type { Scenario } from "@/types/session";
 
 interface SessionSummary {
   id: string;
+  scenario: Scenario;
+  /** What to call the session: the seed, or an escalation's incident title. */
+  title: string;
   contextSeed: string;
   difficulty: string;
   mode: string;
@@ -84,8 +88,20 @@ export function SessionList({ sessions }: SessionListProps) {
                       session.status === "COMPLETED" ? "default" : "secondary"
                     }
                   >
-                    {session.status === "COMPLETED" ? "Completed" : "Active"}
+                    {session.status === "COMPLETED"
+                      ? "Completed"
+                      : session.status === "SETUP"
+                        ? "Briefing"
+                        : "Active"}
                   </Badge>
+                  {session.scenario === "ESCALATION" && (
+                    <Badge
+                      variant="outline"
+                      className="border-orange-300 bg-orange-50 text-orange-800"
+                    >
+                      Escalation
+                    </Badge>
+                  )}
                   <Badge variant="outline">{session.difficulty}</Badge>
                   <Badge variant="outline">{session.mode}</Badge>
                 </div>
@@ -106,7 +122,7 @@ export function SessionList({ sessions }: SessionListProps) {
             </CardHeader>
             <CardContent>
               <CardTitle className="mb-1 text-sm line-clamp-1">
-                {session.contextSeed}
+                {session.title}
               </CardTitle>
               <CardDescription className="flex items-center gap-4 text-xs">
                 <span className="flex items-center gap-1">

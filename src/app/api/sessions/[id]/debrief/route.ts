@@ -10,7 +10,9 @@ import {
   scoreDepth,
   type RawDepthJudgement,
 } from "@/lib/scoring/depth";
+import { scoreEscalationCall } from "@/lib/escalation/score";
 import type { Mode, Persona } from "@/types/session";
+import type { EscalationBrief } from "@/types/escalation";
 import type { ScorecardData } from "@/types/scoring";
 
 export async function POST(
@@ -54,12 +56,42 @@ export async function POST(
       // Tags are voice cues; keep them out of the scorer's evidence quotes.
       content: displayContent(m),
       timestamp: m.timestamp,
+      temperature: m.temperature,
     }));
     const endedAt = new Date();
     const startedAt = interviewSession.startedAt ?? interviewSession.createdAt;
     // Null means untimed (also true of sessions created before timing existed).
     const allottedMinutes = interviewSession.durationMinutes;
     const mode = interviewSession.mode as Mode;
+
+    if (interviewSession.scenario === "ESCALATION") {
+      const result = await scoreEscalationCall({
+        persona,
+        brief: interviewSession.brief as unknown as EscalationBrief,
+        transcript,
+        startedAt,
+        endedAt,
+        allottedMinutes,
+        mode,
+      });
+      const scorecard = await prisma.scorecard.create({
+        data: {
+          sessionId: id,
+          overallScore: result.overallScore,
+          narrativeSummary: result.narrativeSummary,
+          dimensionEvidence: JSON.parse(JSON.stringify(result.dimensions)),
+          highlightedMoments: JSON.parse(JSON.stringify(result.highlightedMoments)),
+          personaReveal: JSON.parse(JSON.stringify(result.personaReveal)),
+          depthAssessment: JSON.parse(JSON.stringify(result.depth)),
+          scenarioAssessment: JSON.parse(JSON.stringify(result.assessment)),
+        },
+      });
+      await prisma.interviewSession.update({
+        where: { id },
+        data: { status: "COMPLETED", endedAt },
+      });
+      return NextResponse.json({ scorecard: { id: scorecard.id, ...result } });
+    }
 
     // Claude judges technique and which depth layers were reached; the depth
     // score, technique ceiling and overall score are computed here.

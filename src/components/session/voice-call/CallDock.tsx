@@ -1,6 +1,6 @@
 "use client";
 
-import { Keyboard, MessageSquare, Mic, MicOff } from "lucide-react";
+import { FileText, Keyboard, MessageSquare, Mic, MicOff } from "lucide-react";
 import type { CallLayout } from "./call-state";
 
 const focusRing =
@@ -19,6 +19,9 @@ interface CallDockProps {
   onToggleComposer: () => void;
   onToggleMic: () => void;
   onToggleTranscript: () => void;
+  briefOpen?: boolean;
+  /** Shown only when the call has a brief (escalations). */
+  onToggleBrief?: () => void;
   onEnd: () => void;
 }
 
@@ -34,6 +37,8 @@ export function CallDock({
   onToggleComposer,
   onToggleMic,
   onToggleTranscript,
+  briefOpen = false,
+  onToggleBrief,
   onEnd,
 }: CallDockProps) {
   const { compact, buttonSize, micSize } = layout;
@@ -95,6 +100,17 @@ export function CallDock({
       >
         <MessageSquare className="size-5" />
       </ToggleButton>
+
+      {onToggleBrief && (
+        <ToggleButton
+          on={briefOpen}
+          onClick={onToggleBrief}
+          label="Brief (B)"
+          style={size}
+        >
+          <FileText className="size-5" />
+        </ToggleButton>
+      )}
 
       <div className="flex-none" style={{ width: compact ? 0 : 8 }} />
 

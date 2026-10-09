@@ -3,6 +3,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { streamConversationResponse } from "@/lib/claude/client";
 import { buildConversationSystemPrompt } from "@/lib/claude/conversation-prompt";
+import { buildEscalationConversationPrompt } from "@/lib/claude/escalation-conversation-prompt";
+import { TemperatureMarkerFilter } from "@/lib/escalation/temperature";
+import type { EscalationBrief } from "@/types/escalation";
 import {
   isElevenLabsStreamingEnabled,
   SpeechStream,
@@ -97,16 +100,32 @@ export async function POST(
 
   const persona = interviewSession.persona as unknown as Persona;
   const difficulty = interviewSession.difficulty as Difficulty;
+  const isEscalation = interviewSession.scenario === "ESCALATION";
+  const systemPrompt = isEscalation
+    ? buildEscalationConversationPrompt(
+        persona,
+        difficulty,
+        interviewSession.brief as unknown as EscalationBrief,
+      )
+    : buildConversationSystemPrompt(persona, difficulty);
   const conversationHistory = [
     ...interviewSession.messages.map((message) => ({
       role:
         message.role === "USER"
           ? ("user" as const)
           : ("assistant" as const),
-      content: message.content,
+      // Escalation replies are stored without their temperature marker; put
+      // it back so the persona keeps opening every reply with one.
+      content:
+        isEscalation && message.role === "ASSISTANT" && message.temperature !== null
+          ? `{T:${message.temperature}} ${message.content}`
+          : message.content,
     })),
     { role: "user" as const, content: parsed.data.content },
   ];
+  const previousTemperature =
+    interviewSession.messages.findLast((m) => m.temperature !== null)
+      ?.temperature ?? null;
 
   const encoder = new TextEncoder();
   const encodeEvent = (event: StreamEvent) =>
@@ -147,28 +166,35 @@ export async function POST(
       request.signal.addEventListener("abort", closeSpeech);
       if (speech) enqueue({ type: "assistant_audio_start", id });
 
+      // Escalation replies open with a temperature marker that is never shown
+      // or voiced.
+      const markerFilter = isEscalation ? new TemperatureMarkerFilter() : null;
+      const emit = (text: string) => {
+        if (!text) return;
+        responseText += text;
+        speech?.sendText(text);
+        enqueue({ type: "assistant_delta", id, delta: text });
+      };
+      const temperature = () =>
+        isEscalation ? (markerFilter?.temperature ?? previousTemperature) : null;
+
       try {
         const claudeStream = streamConversationResponse(
-          buildConversationSystemPrompt(persona, difficulty),
+          systemPrompt,
           conversationHistory,
           request.signal,
         );
 
         claudeStream.on("text", (delta) => {
-          responseText += delta;
-          speech?.sendText(delta);
-          enqueue({
-            type: "assistant_delta",
-            id,
-            delta,
-          });
+          emit(markerFilter ? markerFilter.push(delta) : delta);
         });
 
         await claudeStream.done();
+        if (markerFilter) emit(markerFilter.flush());
 
         const savedMessage = await prisma.message.update({
           where: { id },
-          data: { content: responseText.trim() },
+          data: { content: responseText.trim(), temperature: temperature() },
         });
 
         enqueue({
@@ -193,7 +219,7 @@ export async function POST(
         if (responseText.trim()) {
           await prisma.message.update({
             where: { id: assistantMessage.id },
-            data: { content: responseText.trim() },
+            data: { content: responseText.trim(), temperature: temperature() },
           });
         } else {
           await prisma.message.delete({
