@@ -44,57 +44,66 @@ export function HighlightedMoments({ moments }: HighlightedMomentsProps) {
   return (
     <div className="space-y-4">
       <h3 className="text-lg font-semibold">Key Moments</h3>
-      {moments.map((moment, i) => {
-        const config = momentConfig[moment.type];
-        const Icon = config.icon;
-
-        return (
-          <Card
-            key={i}
-            className={`border-l-4 ${config.borderColor} animate-fade-in-up`}
-            style={{ animationDelay: `${i * 100}ms` }}
-          >
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <div className={`flex h-7 w-7 items-center justify-center rounded-full ${config.iconBg}`}>
-                  <Icon className="h-3.5 w-3.5" />
-                </div>
-                <Badge variant={config.variant}>{config.label}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {/* Exchange */}
-              <div className="space-y-2 rounded-lg bg-muted/50 p-3">
-                <div>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    You asked:
-                  </span>
-                  <p className="text-sm">{moment.exchange.userMessage}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    They responded:
-                  </span>
-                  <p className="text-sm">{moment.exchange.assistantResponse}</p>
-                </div>
-              </div>
-
-              {/* Explanation */}
-              <CardDescription>{moment.explanation}</CardDescription>
-
-              {/* Alternative suggestion */}
-              {moment.alternative && (
-                <div className="rounded-lg border border-dashed p-3">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    Try instead:
-                  </span>
-                  <p className="text-sm italic">{moment.alternative}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
+      {moments.map((moment, i) => (
+        <MomentCard key={i} moment={moment} animationDelayMs={i * 100} />
+      ))}
     </div>
+  );
+}
+
+export function MomentCard({
+  moment,
+  animationDelayMs = 0,
+}: {
+  moment: HighlightedMoment;
+  animationDelayMs?: number;
+}) {
+  const config = momentConfig[moment.type];
+  const Icon = config.icon;
+
+  return (
+    <Card
+      className={`border-l-4 ${config.borderColor} animate-fade-in-up`}
+      style={{ animationDelay: `${animationDelayMs}ms` }}
+    >
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          <div className={`flex h-7 w-7 items-center justify-center rounded-full ${config.iconBg}`}>
+            <Icon className="h-3.5 w-3.5" />
+          </div>
+          <Badge variant={config.variant}>{config.label}</Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {/* Exchange */}
+        <div className="space-y-2 rounded-lg bg-muted/50 p-3">
+          <div>
+            <span className="text-xs font-medium text-muted-foreground">
+              You asked:
+            </span>
+            <p className="text-sm">{moment.exchange.userMessage}</p>
+          </div>
+          <div>
+            <span className="text-xs font-medium text-muted-foreground">
+              They responded:
+            </span>
+            <p className="text-sm">{moment.exchange.assistantResponse}</p>
+          </div>
+        </div>
+
+        {/* Explanation */}
+        <CardDescription>{moment.explanation}</CardDescription>
+
+        {/* Alternative suggestion */}
+        {moment.alternative && (
+          <div className="rounded-lg border border-dashed p-3">
+            <span className="text-xs font-medium text-muted-foreground">
+              Try instead:
+            </span>
+            <p className="text-sm italic">{moment.alternative}</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
