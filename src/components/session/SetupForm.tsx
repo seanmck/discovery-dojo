@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { trackEvent } from "@/lib/analytics/umami";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, Smile, User, Shield } from "lucide-react";
+import { Smile, User, Shield } from "lucide-react";
 import {
   TIMED_DURATION_MINUTES,
   type Difficulty,
   type Mode,
 } from "@/types/session";
+import { SetupLoading } from "./SetupLoading";
 
 const difficulties: { value: Difficulty; label: string; icon: React.ReactNode; description: string; color: string }[] = [
   {
@@ -65,13 +66,6 @@ const timingOptions: { timed: boolean; label: string; description: string }[] = 
   },
 ];
 
-const loadingMessages = [
-  "Crafting personality...",
-  "Building backstory...",
-  "Setting the scene...",
-  "Preparing interview...",
-];
-
 interface SetupFormProps {
   /** Mode availability resolved at runtime on the server and passed down. */
   audioEnabled?: boolean;
@@ -90,15 +84,7 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
   const [timed, setTimed] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [loadingMsgIndex, setLoadingMsgIndex] = useState(0);
-
-  useEffect(() => {
-    if (!loading) return;
-    const interval = setInterval(() => {
-      setLoadingMsgIndex((i) => (i + 1) % loadingMessages.length);
-    }, 2500);
-    return () => clearInterval(interval);
-  }, [loading]);
+  const [ready, setReady] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -109,7 +95,6 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
 
     setError("");
     setLoading(true);
-    setLoadingMsgIndex(0);
 
     try {
       const res = await fetch("/api/sessions", {
@@ -124,8 +109,10 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
       }
 
       const data = await res.json();
+      setReady(true);
       trackEvent("session_created", { difficulty, mode, timed });
-      router.push(`/session/${data.id}`);
+      // Brief "ready" beat so the loading screen can show completion.
+      setTimeout(() => router.push(`/session/${data.id}`), 600);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setLoading(false);
@@ -134,126 +121,131 @@ export function SetupForm({ audioEnabled = false, videoEnabled = false }: SetupF
 
   return (
     <form onSubmit={handleSubmit}>
-      <Card className="mx-auto max-w-2xl animate-fade-in-up">
-        <CardHeader>
-          <CardTitle>New Interview Session</CardTitle>
-          <CardDescription>
-            Set up your practice discovery interview. Describe the product or
-            problem space you want to explore.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+      <Card className={`mx-auto max-w-2xl animate-fade-in-up ${loading ? "py-0" : ""}`}>
+        {loading ? (
+          <SetupLoading
+            contextSeed={contextSeed}
+            difficulty={difficulty}
+            mode={mode}
+            timed={timed}
+            done={ready}
+          />
+        ) : (
+          <>
+            <CardHeader>
+              <CardTitle>New Interview Session</CardTitle>
+              <CardDescription>
+                Set up your practice discovery interview. Describe the product or
+                problem space you want to explore.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
 
-          {/* Context Seed */}
-          <div className="space-y-2">
-            <Label htmlFor="context">Context Seed</Label>
-            <Textarea
-              id="context"
-              placeholder="e.g., We're building a tool to help remote teams run async standups. I want to explore how engineering managers currently handle team updates..."
-              value={contextSeed}
-              onChange={(e) => setContextSeed(e.target.value)}
-              rows={4}
-              className="resize-none"
-            />
-            <p className="text-xs text-muted-foreground">
-              Describe the product/problem space. The AI will generate a
-              realistic customer persona based on this context.
-            </p>
-          </div>
+              {/* Context Seed */}
+              <div className="space-y-2">
+                <Label htmlFor="context">Context Seed</Label>
+                <Textarea
+                  id="context"
+                  placeholder="e.g., We're building a tool to help remote teams run async standups. I want to explore how engineering managers currently handle team updates..."
+                  value={contextSeed}
+                  onChange={(e) => setContextSeed(e.target.value)}
+                  rows={4}
+                  className="resize-none"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Describe the product/problem space. The AI will generate a
+                  realistic customer persona based on this context.
+                </p>
+              </div>
 
-          {/* Difficulty */}
-          <div className="space-y-3">
-            <Label>Difficulty</Label>
-            <div className="grid grid-cols-3 gap-3">
-              {difficulties.map((d) => (
-                <button
-                  key={d.value}
-                  type="button"
-                  onClick={() => setDifficulty(d.value)}
-                  className={`flex flex-col items-center gap-2 rounded-lg border-2 p-4 text-center transition-all ${
-                    difficulty === d.value
-                      ? d.color
-                      : "border-border hover:border-primary/50 hover:scale-[1.02]"
-                  }`}
-                >
-                  {d.icon}
-                  <span className="text-sm font-medium">{d.label}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {d.description}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+              {/* Difficulty */}
+              <div className="space-y-3">
+                <Label>Difficulty</Label>
+                <div className="grid grid-cols-3 gap-3">
+                  {difficulties.map((d) => (
+                    <button
+                      key={d.value}
+                      type="button"
+                      onClick={() => setDifficulty(d.value)}
+                      className={`flex flex-col items-center gap-2 rounded-lg border-2 p-4 text-center transition-all ${
+                        difficulty === d.value
+                          ? d.color
+                          : "border-border hover:border-primary/50 hover:scale-[1.02]"
+                      }`}
+                    >
+                      {d.icon}
+                      <span className="text-sm font-medium">{d.label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {d.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          {/* Timing */}
-          <div className="space-y-3">
-            <Label>Timing</Label>
-            <div className="grid grid-cols-2 gap-3">
-              {timingOptions.map((t) => (
-                <button
-                  key={t.label}
-                  type="button"
-                  onClick={() => setTimed(t.timed)}
-                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
-                    timed === t.timed
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50 hover:scale-[1.02]"
-                  }`}
-                >
-                  <span className="text-sm font-medium">{t.label}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {t.description}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+              {/* Timing */}
+              <div className="space-y-3">
+                <Label>Timing</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  {timingOptions.map((t) => (
+                    <button
+                      key={t.label}
+                      type="button"
+                      onClick={() => setTimed(t.timed)}
+                      className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
+                        timed === t.timed
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/50 hover:scale-[1.02]"
+                      }`}
+                    >
+                      <span className="text-sm font-medium">{t.label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          {/* Mode */}
-          <div className="space-y-3">
-            <Label>Mode</Label>
-            <div className="grid grid-cols-3 gap-3">
-              {modes.map((m) => (
-                <button
-                  key={m.value}
-                  type="button"
-                  onClick={() => m.enabled && setMode(m.value)}
-                  disabled={!m.enabled}
-                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
-                    !m.enabled
-                      ? "border-border opacity-40 cursor-not-allowed"
-                      : mode === m.value
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:border-primary/50 hover:scale-[1.02]"
-                  }`}
-                >
-                  <span className="text-sm font-medium">{m.label}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {m.enabled ? m.description : "Coming soon"}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-        <CardFooter>
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {loadingMessages[loadingMsgIndex]}
-              </>
-            ) : (
-              "Start Interview"
-            )}
-          </Button>
-        </CardFooter>
+              {/* Mode */}
+              <div className="space-y-3">
+                <Label>Mode</Label>
+                <div className="grid grid-cols-3 gap-3">
+                  {modes.map((m) => (
+                    <button
+                      key={m.value}
+                      type="button"
+                      onClick={() => m.enabled && setMode(m.value)}
+                      disabled={!m.enabled}
+                      className={`flex flex-col items-center gap-1 rounded-lg border-2 p-4 text-center transition-all ${
+                        !m.enabled
+                          ? "border-border opacity-40 cursor-not-allowed"
+                          : mode === m.value
+                            ? "border-primary bg-primary/5"
+                            : "border-border hover:border-primary/50 hover:scale-[1.02]"
+                      }`}
+                    >
+                      <span className="text-sm font-medium">{m.label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {m.enabled ? m.description : "Coming soon"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button type="submit" className="w-full">
+                Start Interview
+              </Button>
+            </CardFooter>
+          </>
+        )}
       </Card>
     </form>
   );
