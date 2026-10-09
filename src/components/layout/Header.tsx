@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { AppLogo } from "./AppLogo";
-import { LayoutDashboard, Plus, LogOut, LogIn, UserPlus } from "lucide-react";
+import {
+  CircleHelp,
+  LayoutDashboard,
+  Plus,
+  LogOut,
+  LogIn,
+  UserPlus,
+} from "lucide-react";
 
 export function Header() {
   const { data: session } = useSession();
@@ -18,6 +25,12 @@ export function Header() {
         </Link>
 
         <nav className="flex items-center gap-2 sm:gap-4">
+          <Link href="/how-it-works">
+            <Button variant="ghost" size="sm">
+              <CircleHelp className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">How It Works</span>
+            </Button>
+          </Link>
           {session ? (
             <>
               <Link href="/dashboard">

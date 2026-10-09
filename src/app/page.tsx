@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AppLogo } from "@/components/layout/AppLogo";
-import { MessageSquare, BarChart3, Mic } from "lucide-react";
+import { ArrowRight, MessageSquare, BarChart3, Mic } from "lucide-react";
 
 export default function HomePage() {
   return (
@@ -45,6 +45,14 @@ export default function HomePage() {
             </Button>
           </Link>
         </div>
+        <Link
+          href="/how-it-works"
+          className="relative mt-6 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-primary animate-fade-in-up"
+          style={{ animationDelay: "400ms" }}
+        >
+          See how it works
+          <ArrowRight className="h-4 w-4" />
+        </Link>
       </section>
 
       {/* Features */}
