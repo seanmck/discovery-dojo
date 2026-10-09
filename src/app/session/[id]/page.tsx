@@ -5,7 +5,9 @@ import { InterviewView } from "@/components/session/InterviewView";
 import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 import { isElevenLabsStreamingEnabled } from "@/lib/elevenlabs/speech-stream";
 import { ensurePersonaVoice } from "@/lib/elevenlabs/voices";
-import type { Mode, Persona } from "@/types/session";
+import { BriefReview } from "@/components/escalation/BriefReview";
+import type { Difficulty, Mode, Persona } from "@/types/session";
+import type { EscalationBrief } from "@/types/escalation";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -23,6 +25,9 @@ export default async function SessionPage({ params }: Props) {
     where: { id, userId: session.user.id },
     select: {
       id: true,
+      scenario: true,
+      brief: true,
+      updatedAt: true,
       difficulty: true,
       contextSeed: true,
       mode: true,
@@ -53,6 +58,35 @@ export default async function SessionPage({ params }: Props) {
   }
 
   const storedPersona = interviewSession.persona as unknown as Persona;
+  const brief =
+    interviewSession.scenario === "ESCALATION"
+      ? (interviewSession.brief as unknown as EscalationBrief)
+      : undefined;
+
+  // Escalations start on the brief; the call begins when the interviewer joins.
+  if (brief && interviewSession.status === "SETUP") {
+    return (
+      <BriefReview
+        // Remount after a regenerate so local state picks up the new brief.
+        key={interviewSession.updatedAt.toISOString()}
+        sessionId={interviewSession.id}
+        contextSeed={interviewSession.contextSeed}
+        difficulty={interviewSession.difficulty as Difficulty}
+        mode={interviewSession.mode as Mode}
+        durationMinutes={interviewSession.durationMinutes}
+        brief={brief}
+        customer={{
+          name: storedPersona.name,
+          occupation: storedPersona.occupation,
+          company: storedPersona.company,
+          imageUrl: interviewSession.personaImage
+            ? `/api/sessions/${id}/persona-image`
+            : null,
+        }}
+      />
+    );
+  }
+
   const persona =
     interviewSession.mode === "TEXT"
       ? storedPersona
@@ -70,6 +104,7 @@ export default async function SessionPage({ params }: Props) {
   return (
     <InterviewView
       sessionId={interviewSession.id}
+      brief={brief}
       difficulty={interviewSession.difficulty}
       contextSeed={interviewSession.contextSeed}
       startedAt={

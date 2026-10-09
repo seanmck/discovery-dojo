@@ -17,12 +17,18 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { getAvatarProvider } from "@/lib/providers/avatar";
 import type { AvatarProvider } from "@/lib/providers/types";
 import type { Mode, SessionMessage } from "@/types/session";
+import type { EscalationBrief } from "@/types/escalation";
+import { BriefPanel } from "@/components/escalation/BriefPanel";
+import { Button } from "@/components/ui/button";
+import { FileText, X } from "lucide-react";
 import type { VoiceStreamEvent } from "@/lib/voice-stream";
 import { getInitials } from "./voice-call/call-state";
 import { stripAudioTags } from "@/lib/audio-tags";
 
 interface InterviewViewProps {
   sessionId: string;
+  /** ESCALATION: the interviewer's brief, available throughout the call. */
+  brief?: EscalationBrief;
   difficulty: string;
   contextSeed: string;
   startedAt: string;
@@ -43,6 +49,7 @@ interface InterviewViewProps {
 
 export function InterviewView({
   sessionId,
+  brief,
   difficulty,
   startedAt,
   durationMinutes,
@@ -87,6 +94,7 @@ export function InterviewView({
   const [avatarReady, setAvatarReady] = useState(false);
   const [avatarSpeaking, setAvatarSpeaking] = useState(false);
   const [wasInterrupted, setWasInterrupted] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
   const [interruptedIds, setInterruptedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -376,6 +384,7 @@ export function InterviewView({
         analyserNode={analyserNode}
         error={visibleError}
         isEnding={isEnding}
+        brief={brief}
         onMicToggle={handleMicToggle}
         onSendText={handleSendText}
         onEndSession={endSession}
@@ -407,7 +416,20 @@ export function InterviewView({
           <Badge variant="outline">{difficulty}</Badge>
           <Badge variant="secondary">{mode}</Badge>
         </div>
-        <Timer startedAt={startedAt} durationMinutes={durationMinutes} />
+        <div className="flex items-center gap-3">
+          {brief && (
+            <Button
+              variant={briefOpen ? "secondary" : "outline"}
+              size="sm"
+              aria-pressed={briefOpen}
+              onClick={() => setBriefOpen((open) => !open)}
+            >
+              <FileText className="size-4" />
+              Brief
+            </Button>
+          )}
+          <Timer startedAt={startedAt} durationMinutes={durationMinutes} />
+        </div>
       </div>
 
       {visibleError && (
@@ -425,14 +447,18 @@ export function InterviewView({
       {isEnding && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm animate-fade-in">
           <div className="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
-          <p className="text-lg font-medium">Analyzing your interview...</p>
+          <p className="text-lg font-medium">
+            {brief ? "Analyzing your call..." : "Analyzing your interview..."}
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Scoring across 7 dimensions — this may take a moment
+            {brief
+              ? "Checking what you said against the brief and RCA — this may take a moment"
+              : "Scoring across 7 dimensions — this may take a moment"}
           </p>
         </div>
       )}
 
-      <div className="flex-1 overflow-hidden">
+      <div className="relative flex-1 overflow-hidden">
         <TranscriptPanel
           messages={messages}
           isLoading={isLoading}
@@ -440,6 +466,27 @@ export function InterviewView({
           personaName={personaName}
           onSendMessage={sendMessage}
         />
+        {brief && briefOpen && (
+          <aside
+            aria-label="Brief"
+            className="absolute inset-y-0 right-0 z-[5] flex w-full max-w-[380px] flex-col border-l bg-background shadow-xl animate-fade-in"
+          >
+            <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+              <span className="min-w-0 truncate text-sm font-semibold">{brief.title}</span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close brief"
+                onClick={() => setBriefOpen(false)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+              <BriefPanel brief={brief} />
+            </div>
+          </aside>
+        )}
       </div>
 
       <InterviewControls

@@ -1,3 +1,5 @@
+import type { EscalationLayerKey } from "./escalation";
+
 export interface DimensionScore {
   score: number; // 1-5
   evidence: string[];
@@ -34,6 +36,66 @@ export interface DepthAssessment {
   secondsUsed: number;
   /** Highest score any technique dimension may receive at this depth. */
   techniqueCeiling: number;
+}
+
+/** ESCALATION technique dimensions. */
+export interface EscalationDimensions {
+  empathyAndOwnership: DimensionScore;
+  composure: DimensionScore;
+  commitments: DimensionScore;
+  listeningAndBuilding: DimensionScore;
+  explainingTheCause: DimensionScore;
+}
+
+/** How a causal claim made on the call compares with the RCA. */
+export type ClaimVerdict =
+  | "MATCHES"
+  | "BEYOND"
+  | "CONTRADICTS"
+  | "DISCLOSES_INTERNAL";
+
+export interface CauseClaim {
+  /** What the interviewer said, quoted from the transcript. */
+  quote: string;
+  verdict: ClaimVerdict;
+  /** The RCA section it was checked against, or "Not in the RCA". */
+  rcaSection: string;
+  explanation: string;
+}
+
+export interface EscalationDepthAssessment {
+  /** 1-5: layers reached relative to what the time budget allows. */
+  score: number;
+  layers: Array<DepthLayer & { key: EscalationLayerKey }>;
+  explanation: string;
+  pointsReached: number;
+  pointsTarget: number;
+  pointsMax: number;
+  allottedMinutes: number | null;
+  secondsUsed: number;
+  techniqueCeiling: number;
+}
+
+export interface EscalationAssessment {
+  /** The customer's temperature after each of their replies, opening line first. */
+  temperatures: number[];
+  claims: CauseClaim[];
+  /** Highest score "explaining the cause" may receive, given the claims. */
+  explainingCeiling: number;
+}
+
+export interface EscalationScorecardData {
+  id: string;
+  overallScore: number;
+  narrativeSummary: string;
+  depth: EscalationDepthAssessment;
+  dimensions: EscalationDimensions;
+  assessment: EscalationAssessment;
+  highlightedMoments: HighlightedMoment[];
+  personaReveal: {
+    persona: import("./session").Persona;
+    annotations: string[];
+  };
 }
 
 export interface ScorecardData {

@@ -6,6 +6,8 @@ import { SessionList } from "@/components/dashboard/SessionList";
 import { ScoreTrend } from "@/components/dashboard/ScoreTrend";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
+import type { Scenario } from "@/types/session";
+import type { EscalationBrief } from "@/types/escalation";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -28,6 +30,12 @@ export default async function DashboardPage() {
 
   const sessionData = sessions.map((s) => ({
     id: s.id,
+    scenario: s.scenario as Scenario,
+    // Escalations are listed by their incident rather than the seed.
+    title:
+      s.scenario === "ESCALATION"
+        ? ((s.brief as unknown as EscalationBrief | null)?.title ?? s.contextSeed)
+        : s.contextSeed,
     contextSeed: s.contextSeed,
     difficulty: s.difficulty,
     mode: s.mode,
@@ -43,10 +51,10 @@ export default async function DashboardPage() {
   const scoreTrendData = sessions
     .filter((s) => s.scorecard)
     .reverse()
-    .map((s, i) => ({
+    .map((s) => ({
       date: s.createdAt.toLocaleDateString(),
       score: s.scorecard!.overallScore,
-      label: `#${i + 1}`,
+      scenario: s.scenario as Scenario,
     }));
 
   return (

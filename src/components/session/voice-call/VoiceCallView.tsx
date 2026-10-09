@@ -8,6 +8,8 @@ import { useElementSize } from "@/hooks/useElementSize";
 import { useMicLevel } from "@/hooks/useMicLevel";
 import { formatRemaining, useElapsedSeconds } from "../Timer";
 import type { SessionMessage } from "@/types/session";
+import type { EscalationBrief } from "@/types/escalation";
+import { BriefDrawer } from "./BriefDrawer";
 import { CallDock } from "./CallDock";
 import { CallStage, type Caption } from "./CallStage";
 import { EndCallOverlay } from "./EndCallOverlay";
@@ -38,6 +40,8 @@ interface VoiceCallViewProps {
   analyserNode: AnalyserNode | null;
   error: string | null;
   isEnding: boolean;
+  /** ESCALATION: the interviewer's brief, available in a drawer during the call. */
+  brief?: EscalationBrief;
   onMicToggle: () => void;
   onSendText: (text: string) => void;
   onEndSession: () => void;
@@ -62,6 +66,7 @@ export function VoiceCallView({
   analyserNode,
   error,
   isEnding,
+  brief,
   onMicToggle,
   onSendText,
   onEndSession,
@@ -71,13 +76,16 @@ export function VoiceCallView({
   const drawerInputRef = useRef<HTMLInputElement>(null);
 
   const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
   const [captionsOn, setCaptionsOn] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [draft, setDraft] = useState("");
 
+  // The transcript and the brief share the drawer slot; one opens at a time.
+  const drawerOpen = transcriptOpen || briefOpen;
   const { width, height } = useElementSize(rootRef);
-  const layout = computeCallLayout(width, height, transcriptOpen);
+  const layout = computeCallLayout(width, height, drawerOpen);
   const elapsed = useElapsedSeconds(startedAt);
   const remaining = formatRemaining(elapsed, durationMinutes);
   const mic = useMicLevel(analyserNode);
@@ -118,8 +126,15 @@ export function VoiceCallView({
 
   const toggleTranscript = useCallback(() => {
     setTranscriptOpen((open) => !open);
+    setBriefOpen(false);
     setComposerOpen(false);
   }, []);
+
+  const toggleBrief = useCallback(() => {
+    if (!brief) return;
+    setBriefOpen((open) => !open);
+    setTranscriptOpen(false);
+  }, [brief]);
 
   const toggleComposer = useCallback(() => {
     if (transcriptOpen) {
@@ -153,6 +168,9 @@ export function VoiceCallView({
         case "t":
           toggleTranscript();
           break;
+        case "b":
+          toggleBrief();
+          break;
         case "c":
           setCaptionsOn((on) => !on);
           break;
@@ -164,7 +182,7 @@ export function VoiceCallView({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [confirmEnd, isEnding, onMicToggle, toggleComposer, toggleTranscript]);
+  }, [confirmEnd, isEnding, onMicToggle, toggleBrief, toggleComposer, toggleTranscript]);
 
   const micRing =
     isUnmuted && !isSpeaking && mic.level > 0.08 ? 4 + mic.level * 10 : 0;
@@ -226,7 +244,7 @@ export function VoiceCallView({
           className="absolute inset-0 flex flex-col transition-[padding-right] duration-[320ms] ease-[cubic-bezier(.2,.8,.2,1)]"
           style={{
             paddingRight:
-              !layout.narrow && transcriptOpen ? layout.drawerWidth + 16 : 0,
+              !layout.narrow && drawerOpen ? layout.drawerWidth + 16 : 0,
           }}
         >
           <CallStage
@@ -289,9 +307,20 @@ export function VoiceCallView({
             onToggleComposer={toggleComposer}
             onToggleMic={onMicToggle}
             onToggleTranscript={toggleTranscript}
+            briefOpen={briefOpen}
+            onToggleBrief={brief ? toggleBrief : undefined}
             onEnd={() => setConfirmEnd(true)}
           />
         </div>
+
+        {brief && (
+          <BriefDrawer
+            open={briefOpen}
+            layout={layout}
+            brief={brief}
+            onClose={toggleBrief}
+          />
+        )}
 
         <TranscriptDrawer
           open={transcriptOpen}
