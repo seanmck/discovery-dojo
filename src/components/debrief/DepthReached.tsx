@@ -10,10 +10,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatElapsed } from "@/components/session/Timer";
-import type { DepthAssessment, DepthLayer } from "@/types/scoring";
+import type {
+  DepthAssessment,
+  DepthLayer,
+  EscalationDepthAssessment,
+} from "@/types/scoring";
+import { ESCALATION_LAYER_LABELS } from "@/types/escalation";
 
 interface DepthReachedProps {
-  depth: DepthAssessment;
+  depth: DepthAssessment | EscalationDepthAssessment;
 }
 
 function scoreColor(score: number): string {
@@ -90,13 +95,25 @@ export function DepthReached({ depth }: DepthReachedProps) {
       <CardContent className="space-y-4">
         <p className="text-sm">{depth.explanation}</p>
         <ol className="space-y-3">
-          <Layer label="Their specific story" layer={depth.story} />
-          {depth.hiddenNeeds.map((n, i) => (
-            <Layer key={i} label={`Hidden need: ${n.need}`} layer={n} />
-          ))}
-          <Layer label="A contradiction in their view" layer={depth.contradiction} />
-          {depth.reframe && (
-            <Layer label="Your reframe of their need" layer={depth.reframe} />
+          {"layers" in depth ? (
+            depth.layers.map((layer) => (
+              <Layer
+                key={layer.key}
+                label={ESCALATION_LAYER_LABELS[layer.key]}
+                layer={layer}
+              />
+            ))
+          ) : (
+            <>
+              <Layer label="Their specific story" layer={depth.story} />
+              {depth.hiddenNeeds.map((n, i) => (
+                <Layer key={i} label={`Hidden need: ${n.need}`} layer={n} />
+              ))}
+              <Layer label="A contradiction in their view" layer={depth.contradiction} />
+              {depth.reframe && (
+                <Layer label="Your reframe of their need" layer={depth.reframe} />
+              )}
+            </>
           )}
         </ol>
         {depth.techniqueCeiling < 5 && (

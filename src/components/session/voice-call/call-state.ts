@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 export type CallPhase =
   | "connecting"
   | "speaking"
@@ -79,6 +81,30 @@ export function computeCallLayout(
         ),
     drawerWidth: Math.min(400, Math.round(width * 0.42)),
   };
+}
+
+/** Where a side drawer (transcript or brief) sits: a right panel, or a bottom sheet when narrow. */
+export function drawerPosition(
+  layout: CallLayout,
+  open: boolean,
+): CSSProperties {
+  return layout.narrow
+    ? {
+        left: 0,
+        right: 0,
+        top: "30%",
+        bottom: layout.micSize + 32,
+        borderRadius: "16px 16px 0 0",
+        transform: open ? "translateY(0)" : "translateY(110%)",
+      }
+    : {
+        top: 0,
+        bottom: 8,
+        right: 0,
+        width: layout.drawerWidth,
+        borderRadius: "14px 0 0 14px",
+        transform: open ? "translateX(0)" : "translateX(110%)",
+      };
 }
 
 export function getInitials(name: string): string {

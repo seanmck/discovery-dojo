@@ -5,7 +5,7 @@ import { Send, X } from "lucide-react";
 import { formatElapsed } from "../Timer";
 import type { SessionMessage } from "@/types/session";
 import { displayContent } from "@/lib/audio-tags";
-import type { CallLayout } from "./call-state";
+import { drawerPosition, type CallLayout } from "./call-state";
 import type { Caption } from "./CallStage";
 
 interface TranscriptDrawerProps {
@@ -51,23 +51,7 @@ export function TranscriptDrawer({
     if (el && open) el.scrollTop = el.scrollHeight;
   }, [open, visible.length, lastContent, liveEntry?.text]);
 
-  const position: React.CSSProperties = layout.narrow
-    ? {
-        left: 0,
-        right: 0,
-        top: "30%",
-        bottom: layout.micSize + 32,
-        borderRadius: "16px 16px 0 0",
-        transform: open ? "translateY(0)" : "translateY(110%)",
-      }
-    : {
-        top: 0,
-        bottom: 8,
-        right: 0,
-        width: layout.drawerWidth,
-        borderRadius: "14px 0 0 14px",
-        transform: open ? "translateX(0)" : "translateX(110%)",
-      };
+  const position = drawerPosition(layout, open);
 
   return (
     <aside

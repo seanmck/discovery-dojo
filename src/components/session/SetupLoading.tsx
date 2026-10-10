@@ -16,6 +16,12 @@ const STEPS: Record<Scenario, string[]> = {
     "Setting the scene",
     "Preparing interview",
   ],
+  ESCALATION: [
+    "Writing the incident",
+    "Drafting your brief and RCA",
+    "Creating the customer",
+    "Preparing the call",
+  ],
   FEATURE_REQUEST: [
     "Finding the real need",
     "Shaping their request",
@@ -24,10 +30,27 @@ const STEPS: Record<Scenario, string[]> = {
   ],
 };
 
-/** Typical persona generation time; the feature-request scenario is about twice the size. */
-const EXPECTED_SECONDS: Record<Scenario, number> = {
-  DISCOVERY: 10,
-  FEATURE_REQUEST: 30,
+const COPY: Record<Scenario, { working: string; ready: string; next: string; seconds: number }> = {
+  DISCOVERY: {
+    working: "Setting up your interview",
+    ready: "Your interviewee is ready",
+    next: "Starting interview…",
+    seconds: 10,
+  },
+  // Two generation steps: the incident, then the customer built from it.
+  ESCALATION: {
+    working: "Setting up your escalation",
+    ready: "Your brief is ready",
+    next: "Opening your brief…",
+    seconds: 55,
+  },
+  // The scenario (request, need, clue ladder) roughly doubles the persona.
+  FEATURE_REQUEST: {
+    working: "Setting up your interview",
+    ready: "Your customer is ready",
+    next: "Starting interview…",
+    seconds: 30,
+  },
 };
 
 const DIFFICULTY: Record<Difficulty, { label: string; dot: string }> = {
@@ -47,7 +70,7 @@ const RING_RADIUS = 62;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 interface SetupLoadingProps {
-  scenario: Scenario;
+  scenario?: Scenario;
   contextSeed: string;
   difficulty: Difficulty;
   mode: Mode;
@@ -59,16 +82,17 @@ interface SetupLoadingProps {
 }
 
 export function SetupLoading({
-  scenario,
+  scenario = "DISCOVERY",
   contextSeed,
   difficulty,
   mode,
   timed,
   done = false,
-  expectedSeconds = EXPECTED_SECONDS[scenario],
+  expectedSeconds = COPY[scenario].seconds,
 }: SetupLoadingProps) {
-  const steps = STEPS[scenario];
   const [elapsed, setElapsed] = useState(0);
+  const steps = STEPS[scenario];
+  const copy = COPY[scenario];
 
   useEffect(() => {
     if (done) return;
@@ -131,13 +155,13 @@ export function SetupLoading({
       {/* Headline */}
       <div className="flex flex-col items-center gap-1.5 text-center">
         <span className="font-mono text-[11px] uppercase tracking-widest text-primary">
-          {done ? "Ready" : "Setting up your interview"}
+          {done ? "Ready" : copy.working}
         </span>
         <h2 key={stepIdx} className="text-2xl font-semibold tracking-tight animate-fade-in">
-          {done ? "Your interviewee is ready" : `${steps[stepIdx]}…`}
+          {done ? copy.ready : `${steps[stepIdx]}…`}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {done ? "Starting interview…" : `Usually takes about ${expectedSeconds} seconds`}
+          {done ? copy.next : `Usually takes about ${expectedSeconds} seconds`}
         </p>
       </div>
 

@@ -34,11 +34,13 @@ No test framework is configured yet.
 2. User conducts text interview → each message round-trips through Claude conversation prompt
 3. User ends session → Claude scores transcript across 6 technique dimensions plus depth → scorecard saved
 
-Two scenarios (`InterviewSession.scenario`): `DISCOVERY` (open problem-space interview) and `FEATURE_REQUEST` (an existing customer opens by asking for a specific feature; the PM uncovers the need behind it, then writes a closing "reframe" of that need before the debrief).
+Three scenarios (`InterviewSession.scenario`): `DISCOVERY` (open problem-space interview), `ESCALATION` (a customer calls after an incident) and `FEATURE_REQUEST` (an existing customer opens by asking for a specific feature; the PM uncovers the need behind it, then writes a closing "reframe" of that need before the debrief).
 
 ### Key Directories
 
-- `src/lib/claude/` — Three prompt chains: `persona-prompt.ts` (generation), `conversation-prompt.ts` (roleplay), `scoring-prompt.ts` (evaluation)
+- `src/lib/claude/` — Three prompt chains: `persona-prompt.ts` (generation), `conversation-prompt.ts` (roleplay), `scoring-prompt.ts` (evaluation), plus `escalation-*.ts` equivalents for the escalation scenario
+- `src/lib/escalation/` — Escalation generation, scoring orchestration, and the temperature marker filter
+- `src/components/escalation/` — Brief review page and the brief/RCA panel used during calls
 - `src/lib/providers/` — Pluggable STT/TTS/Avatar with factory pattern + stub defaults
 - `src/components/session/` — Interview UI (InterviewView, TranscriptPanel, Controls)
 - `src/components/debrief/` — Scorecard display (DimensionScore, PersonaReveal, HighlightedMoments)
@@ -53,6 +55,10 @@ GET    /api/sessions                # List user's sessions
 GET    /api/sessions/[id]           # Get session details
 POST   /api/sessions/[id]/message   # Send message, get AI response
 POST   /api/sessions/[id]/debrief   # Generate scorecard
+PUT    /api/sessions/[id]/brief     # ESCALATION: save edits to the brief (SETUP only)
+POST   /api/sessions/[id]/regenerate # ESCALATION: new incident + customer from the same seed
+POST   /api/sessions/[id]/start     # ESCALATION: start the call (customer's opening line)
+POST   /api/sessions/[id]/retake    # ESCALATION: same incident/brief/customer, new session
 ```
 
 All session routes require auth. Validation uses Zod schemas.
@@ -61,7 +67,7 @@ All session routes require auth. Validation uses Zod schemas.
 
 PostgreSQL 16 via Docker on **port 5433** (not 5432). Prisma schema has 7 models: User, Account, AuthSession, VerificationToken, InterviewSession, Message, Scorecard.
 
-Session status flow: `SETUP` → `ACTIVE` → `COMPLETED`
+Session status flow: `SETUP` → `ACTIVE` → `COMPLETED`. Discovery sessions are created `ACTIVE`; escalations sit in `SETUP` while the interviewer reviews the brief.
 
 ## Critical Patterns
 
@@ -85,6 +91,15 @@ Session status flow: `SETUP` → `ACTIVE` → `COMPLETED`
 ### Scoring
 
 Interviews are untimed by default; users can opt into a timed 15-minute interview (`durationMinutes` = 15, null = untimed). Claude judges the 6 technique dimensions plus which depth layers were reached (specific story, each hidden need, a contradiction); in timed interviews, only layers reached before time ran out count. The arithmetic lives in `src/lib/scoring/depth.ts`, not the prompt: depth score = layers reached vs. layers expected (80% of the persona's layers; 60% for timed text, since typing is slower); each technique dimension is capped at `floor(depth) + 1`; overall = half depth, half technique mean.
+
+### Escalation Scenario
+
+`InterviewSession.scenario` is `DISCOVERY` (default), `ESCALATION`, or `FEATURE_REQUEST` (below). In `ESCALATION`, a customer calls after an incident, and the interviewer (PM, EM or AE) explains it and rebuilds trust.
+
+- **Generation** (`src/lib/escalation/generate.ts`): two structured calls. First the incident, brief and a preliminary RCA from the seed (a product area like "Azure VM Scale Sets", or a specific incident) and role, stored in `InterviewSession.brief` (`EscalationBrief`). Then the customer, built from the incident, stored in `persona.escalation`: what they know (never the RCA), five hidden layers (business impact, trust breach, contradiction, personal stakes, real ask), and an opening line.
+- **Brief review**: the session page shows `BriefReview` while `SETUP`. The interviewer can edit the offers, don'ts and RCA findings (tagged `SHAREABLE`/`UNCONFIRMED`/`INTERNAL`), regenerate, or join. The brief stays available in the call (`BriefDrawer` in voice, a side panel in text).
+- **Temperature**: the persona opens every reply with `{T:n}` (1 calm to 5 furious). `TemperatureMarkerFilter` strips it from the stream before it's shown or voiced, and `Message.temperature` stores it. It's re-added to the conversation history so the persona keeps emitting it.
+- **Scoring** (`src/lib/scoring/escalation.ts`, same split as depth.ts: Claude judges, code does arithmetic): depth = the five layers, counted only when the interviewer drew them out (volunteered-and-ignored doesn't count). Five technique dimensions live in `dimensionEvidence` (the six discovery score columns are null). Claude also labels every claim about the cause against the RCA (`MATCHES`/`BEYOND`/`CONTRADICTS`/`DISCLOSES_INTERNAL`); a contradiction or overreach caps "explaining the cause" at 2, an internal disclosure at 3. Temperatures and claims are saved in `Scorecard.scenarioAssessment`.
 
 ### Feature Request scenario
 

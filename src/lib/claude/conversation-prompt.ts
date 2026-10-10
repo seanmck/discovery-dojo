@@ -4,7 +4,7 @@ import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 // ElevenLabs reads bracketed audio tags as delivery cues rather than speaking
 // them. Other TTS backends would read them aloud, so only ask for tags when
 // ElevenLabs is the active provider.
-const AUDIO_TAG_RULE = `
+export const AUDIO_TAG_RULE = `
 10. Your replies are voiced by a speech engine that follows free-form audio tags in square brackets, placed right before the words they color: sounds ([sighs], [laughs softly], [clears throat]), emotions ([frustrated], [relieved], [a bit embarrassed]), or delivery ([quietly], [dryly], [speeding up]). Any short cue works — pick whatever fits your character and the moment. Use them where a real person's voice would audibly shift, not on every line; many replies need none. Keep them proportionate to a work conversation, and only cue what can be heard, not body language.`;
 
 /**

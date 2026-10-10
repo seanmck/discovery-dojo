@@ -7,13 +7,20 @@ import { HighlightedMoments } from "@/components/debrief/HighlightedMoments";
 import { PersonaReveal } from "@/components/debrief/PersonaReveal";
 import { RequestVsNeed } from "@/components/debrief/RequestVsNeed";
 import { Button } from "@/components/ui/button";
+import { EscalationScorecard } from "@/components/debrief/EscalationScorecard";
+import { RetakeButton } from "@/components/debrief/RetakeButton";
 import type {
   ScorecardData,
   DepthAssessment,
   DimensionScore,
+  EscalationAssessment,
+  EscalationDepthAssessment,
+  EscalationDimensions,
+  EscalationScorecardData,
   HighlightedMoment,
 } from "@/types/scoring";
 import type { Persona } from "@/types/session";
+import type { EscalationBrief } from "@/types/escalation";
 import { ArrowLeft, Plus } from "lucide-react";
 
 interface Props {
@@ -57,6 +64,59 @@ export default async function DebriefPage({ params }: Props) {
     persona: interviewSession.persona as unknown as Persona,
     annotations: personaRevealRaw?.annotations || [],
   };
+
+  if (interviewSession.scenario === "ESCALATION") {
+    const escalation: EscalationScorecardData = {
+      id: sc.id,
+      overallScore: sc.overallScore,
+      narrativeSummary: sc.narrativeSummary,
+      depth: sc.depthAssessment as unknown as EscalationDepthAssessment,
+      dimensions: sc.dimensionEvidence as unknown as EscalationDimensions,
+      assessment: sc.scenarioAssessment as unknown as EscalationAssessment,
+      highlightedMoments: highlightedMoments || [],
+      personaReveal: personaRevealData,
+    };
+    const brief = interviewSession.brief as unknown as EscalationBrief | null;
+
+    return (
+      <div className="container mx-auto max-w-4xl px-4 py-8">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+          <Link href="/dashboard">
+            <Button variant="ghost" size="sm">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Dashboard
+            </Button>
+          </Link>
+          <div className="flex gap-2">
+            <Link href="/session/new">
+              <Button size="sm" variant="outline">
+                <Plus className="mr-2 h-4 w-4" />
+                New Session
+              </Button>
+            </Link>
+            <RetakeButton sessionId={id} />
+          </div>
+        </div>
+
+        <h1 className="text-3xl font-bold">Call Debrief</h1>
+        {brief && (
+          <p className="mt-1 mb-8 text-muted-foreground">
+            {brief.title} · fictional incident
+          </p>
+        )}
+
+        <div className="space-y-8">
+          <EscalationScorecard scorecard={escalation} />
+          <HighlightedMoments moments={escalation.highlightedMoments} />
+          <PersonaReveal
+            persona={escalation.personaReveal.persona}
+            annotations={escalation.personaReveal.annotations}
+            imageUrl={personaImageUrl}
+          />
+        </div>
+      </div>
+    );
+  }
 
   const scorecardData: ScorecardData = {
     id: sc.id,

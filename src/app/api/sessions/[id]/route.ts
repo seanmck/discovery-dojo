@@ -29,7 +29,10 @@ export async function GET(
     // Only reveal persona if session is completed
     const responseData = {
       id: interviewSession.id,
+      scenario: interviewSession.scenario,
       contextSeed: interviewSession.contextSeed,
+      // The interviewer's own brief; unlike the persona, it's never hidden.
+      brief: interviewSession.brief,
       difficulty: interviewSession.difficulty,
       mode: interviewSession.mode,
       status: interviewSession.status,

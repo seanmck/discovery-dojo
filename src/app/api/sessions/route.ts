@@ -8,9 +8,8 @@ import {
 } from "@/lib/claude/persona-prompt";
 import { personaSchema } from "@/lib/claude/schemas";
 import { generateFeatureRequestPersona } from "@/lib/claude/feature-request";
-import { generatePersonaPortrait } from "@/lib/openai/portrait";
-import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
-import { selectElevenLabsVoice } from "@/lib/elevenlabs/voices";
+import { generateEscalation } from "@/lib/escalation/generate";
+import { savePortraitInBackground, withMatchedVoice } from "@/lib/session-setup";
 import { z } from "zod";
 import {
   TIMED_DURATION_MINUTES,
@@ -18,15 +17,36 @@ import {
   type Difficulty,
 } from "@/types/session";
 
-const createSessionSchema = z.object({
-  scenario: z.enum(["DISCOVERY", "FEATURE_REQUEST"]).default("DISCOVERY"),
-  contextSeed: z.string().min(10, "Context seed must be at least 10 characters"),
-  // FEATURE_REQUEST only: a request the PM keeps hearing, to practice against.
-  featureRequest: z.string().trim().max(200).optional(),
-  difficulty: z.enum(["FRIENDLY", "REALISTIC", "TOUGH"]),
-  mode: z.enum(["TEXT", "AUDIO", "VIDEO"]),
-  timed: z.boolean().default(false),
-});
+const createSessionSchema = z
+  .object({
+    scenario: z
+      .enum(["DISCOVERY", "ESCALATION", "FEATURE_REQUEST"])
+      .default("DISCOVERY"),
+    contextSeed: z.string().trim(),
+    difficulty: z.enum(["FRIENDLY", "REALISTIC", "TOUGH"]),
+    mode: z.enum(["TEXT", "AUDIO", "VIDEO"]),
+    timed: z.boolean().default(false),
+    /** ESCALATION only: who the interviewer is on the call. */
+    role: z
+      .enum(["PRODUCT_MANAGER", "ENGINEERING_MANAGER", "ACCOUNT_EXECUTIVE"])
+      .default("PRODUCT_MANAGER"),
+    /** FEATURE_REQUEST only: a request the PM keeps hearing, to practice against. */
+    featureRequest: z.string().trim().max(200).optional(),
+  })
+  .superRefine((value, ctx) => {
+    // An escalation seed can be just a product name ("Azure VM Scale Sets").
+    const min = value.scenario === "ESCALATION" ? 3 : 10;
+    if (value.contextSeed.length < min) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["contextSeed"],
+        message:
+          value.scenario === "ESCALATION"
+            ? "Name a product or describe the incident"
+            : "Context seed must be at least 10 characters",
+      });
+    }
+  });
 
 export async function POST(request: Request) {
   try {
@@ -45,7 +65,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { scenario, contextSeed, featureRequest, difficulty, mode, timed } =
+    const { scenario, contextSeed, difficulty, mode, timed, role, featureRequest } =
       parsed.data;
 
     // Reject disabled modes
@@ -54,6 +74,29 @@ export async function POST(request: Request) {
     }
     if (mode === "VIDEO" && process.env.ENABLE_VIDEO_MODE !== "true") {
       return NextResponse.json({ error: "Video mode is not enabled" }, { status: 400 });
+    }
+
+    if (scenario === "ESCALATION") {
+      const generated = await generateEscalation(contextSeed, role, difficulty);
+      const persona = await withMatchedVoice(generated.persona, mode);
+
+      // The call starts from the brief page, once the interviewer has read
+      // (and possibly edited) the brief.
+      const interviewSession = await prisma.interviewSession.create({
+        data: {
+          userId: session.user.id,
+          scenario,
+          contextSeed,
+          difficulty,
+          mode,
+          durationMinutes: timed ? TIMED_DURATION_MINUTES : null,
+          status: "SETUP",
+          persona: JSON.parse(JSON.stringify(persona)),
+          brief: JSON.parse(JSON.stringify(generated.brief)),
+        },
+      });
+      savePortraitInBackground(interviewSession.id, persona);
+      return NextResponse.json({ id: interviewSession.id }, { status: 201 });
     }
 
     // Generate persona via Claude
@@ -72,14 +115,7 @@ export async function POST(request: Request) {
           workload: "persona",
           effort: "medium",
         });
-    const persona: Persona = { ...generated, gender };
-
-    // Voice sessions on ElevenLabs need a library voice matched to the persona.
-    // Best effort: if the lookup fails, the session page retries on load.
-    if (mode !== "TEXT" && isElevenLabsTTSEnabled()) {
-      const elevenLabsVoiceId = await selectElevenLabsVoice(persona);
-      if (elevenLabsVoiceId) persona.elevenLabsVoiceId = elevenLabsVoiceId;
-    }
+    const persona = await withMatchedVoice({ ...generated, gender }, mode);
 
     // A feature-request customer opens by asking for their feature.
     const greeting =
@@ -108,20 +144,7 @@ export async function POST(request: Request) {
       },
     });
 
-    // Generate portrait in the background — updates the row when done
-    generatePersonaPortrait(persona)
-      .then(async (portrait) => {
-        if (portrait) {
-          await prisma.interviewSession.update({
-            where: { id: interviewSession.id },
-            data: {
-              personaImage: portrait.imageBytes as Uint8Array<ArrayBuffer>,
-              personaImageType: portrait.mimeType,
-            },
-          });
-        }
-      })
-      .catch((err) => console.error("Background portrait generation failed:", err));
+    savePortraitInBackground(interviewSession.id, persona);
 
     return NextResponse.json(
       { id: interviewSession.id },

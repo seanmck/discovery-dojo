@@ -1,11 +1,15 @@
+import type { EscalationPersonaDetails } from "./escalation";
+
+/** DISCOVERY: open problem-space interview. ESCALATION: a customer calls after
+ *  an incident; the interviewer explains what happened and rebuilds trust.
+ *  FEATURE_REQUEST: an existing customer arrives asking for a specific feature;
+ *  the PM uncovers the need behind it. */
+export type Scenario = "DISCOVERY" | "ESCALATION" | "FEATURE_REQUEST";
 export type Difficulty = "FRIENDLY" | "REALISTIC" | "TOUGH";
 export type Mode = "TEXT" | "AUDIO" | "VIDEO";
 export type SessionStatus = "SETUP" | "ACTIVE" | "COMPLETED";
 export type MessageRole = "USER" | "ASSISTANT";
 export type PersonaGender = "male" | "female";
-/** DISCOVERY: open problem-space interview. FEATURE_REQUEST: an existing customer
- *  arrives asking for a specific feature; the PM uncovers the need behind it. */
-export type Scenario = "DISCOVERY" | "FEATURE_REQUEST";
 
 /** Length of a timed interview. Untimed sessions store null. */
 export const TIMED_DURATION_MINUTES = 15;
@@ -37,6 +41,8 @@ export interface Persona {
   voiceAccent?: string;
   /** ElevenLabs voice chosen for this persona when TTS_PROVIDER=elevenlabs. */
   elevenLabsVoiceId?: string;
+  /** Present only on ESCALATION personas. */
+  escalation?: EscalationPersonaDetails;
   /** Present only on FEATURE_REQUEST personas. */
   featureRequest?: FeatureRequestScenario;
 }

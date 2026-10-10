@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import type { Scenario } from "@/types/session";
+
 import {
   Card,
   CardContent,
@@ -20,28 +23,68 @@ import {
 interface ScoreDataPoint {
   date: string;
   score: number;
-  label: string;
+  scenario: Scenario;
 }
 
 interface ScoreTrendProps {
+  /** Oldest first. */
   data: ScoreDataPoint[];
 }
 
 // Deep teal matching primary: oklch(0.55 0.14 175)
 const BRAND_TEAL = "oklch(0.55 0.14 175)";
 
-export function ScoreTrend({ data }: ScoreTrendProps) {
+const SCENARIO_LABELS: Record<Scenario, string> = {
+  DISCOVERY: "Discovery",
+  ESCALATION: "Escalation",
+  FEATURE_REQUEST: "Feature request",
+};
+
+export function ScoreTrend({ data: allData }: ScoreTrendProps) {
+  // Scores from different scenarios aren't on the same scale; chart one at a time.
+  const available = (Object.keys(SCENARIO_LABELS) as Scenario[]).filter(
+    (scenario) => allData.filter((d) => d.scenario === scenario).length >= 2,
+  );
+  const [selected, setSelected] = useState<Scenario | null>(null);
+  const scenario = selected ?? available[0];
+  const data = allData
+    .filter((d) => d.scenario === scenario)
+    .map((d, i) => ({ ...d, label: `#${i + 1}` }));
+
   if (data.length < 2) {
     return null;
   }
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Score Trend</CardTitle>
-        <CardDescription>
-          Your overall scores over your last {data.length} sessions
-        </CardDescription>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1.5">
+          <CardTitle className="text-base">Score Trend</CardTitle>
+          <CardDescription>
+            Your overall scores over your last {data.length}{" "}
+            {SCENARIO_LABELS[scenario].toLowerCase()} sessions
+          </CardDescription>
+        </div>
+        {available.length > 1 && (
+          <div role="tablist" aria-label="Scenario" className="flex rounded-lg bg-muted p-[3px]">
+            {available.map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={value === scenario}
+                onClick={() => setSelected(value)}
+                className={`rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${
+                  value === scenario
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {SCENARIO_LABELS[value]}
+              </button>
+            ))}
+          </div>
+        )}
       </CardHeader>
       <CardContent>
         <div className="h-[280px]">

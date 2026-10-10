@@ -274,3 +274,202 @@ export const featureRequestScorecardSchema = {
     },
   },
 } as const;
+
+const briefItemSchema = {
+  type: "object" as const,
+  properties: {
+    text: { type: "string" },
+    assumed: { type: "boolean" },
+  },
+  required: ["text", "assumed"],
+} as const;
+
+/** ESCALATION step 1: the incident, the interviewer's brief and the RCA. */
+export const incidentSchema = {
+  type: "object" as const,
+  properties: {
+    title: { type: "string" },
+    summary: { type: "string" },
+    when: { type: "string" },
+    timeline: {
+      type: "array",
+      items: {
+        type: "object" as const,
+        properties: {
+          time: { type: "string" },
+          event: { type: "string" },
+        },
+        required: ["time", "event"],
+      },
+    },
+    customerIntro: { type: "string" },
+    canOffer: { type: "array", items: briefItemSchema },
+    dont: { type: "array", items: briefItemSchema },
+    rca: {
+      type: "array",
+      items: {
+        type: "object" as const,
+        properties: {
+          section: { type: "string" },
+          finding: { type: "string" },
+          disclosure: {
+            type: "string",
+            enum: ["SHAREABLE", "UNCONFIRMED", "INTERNAL"],
+          },
+        },
+        required: ["section", "finding", "disclosure"],
+      },
+    },
+  },
+  required: [
+    "title",
+    "summary",
+    "when",
+    "timeline",
+    "customerIntro",
+    "canOffer",
+    "dont",
+    "rca",
+  ],
+} as const;
+
+// The escalation persona's surfaceNeeds, hiddenNeeds and contradictions are
+// filled in code from its layers, so the model isn't asked for them twice.
+/* eslint-disable @typescript-eslint/no-unused-vars */
+const {
+  surfaceNeeds: _surfaceNeeds,
+  hiddenNeeds: _hiddenNeeds,
+  contradictions: _contradictions,
+  ...sharedPersonaProperties
+} = personaSchema.properties;
+/* eslint-enable @typescript-eslint/no-unused-vars */
+
+/** ESCALATION step 2: the customer, generated from the incident. */
+export const escalationPersonaSchema = {
+  type: "object" as const,
+  properties: {
+    ...sharedPersonaProperties,
+    escalation: {
+      type: "object" as const,
+      properties: {
+        whatTheyKnow: { type: "string" },
+        howTheyRunIt: { type: "string" },
+        technicalDepth: { type: "string" },
+        surfaceDemand: { type: "string" },
+        layers: {
+          type: "object" as const,
+          properties: {
+            businessImpact: { type: "string" },
+            trustBreach: { type: "string" },
+            contradiction: { type: "string" },
+            personalStakes: { type: "string" },
+            realAsk: { type: "string" },
+          },
+          required: [
+            "businessImpact",
+            "trustBreach",
+            "contradiction",
+            "personalStakes",
+            "realAsk",
+          ],
+        },
+        retriggers: { type: "array", items: { type: "string" } },
+        openingTemperature: { type: "number" },
+        openingLine: { type: "string" },
+      },
+      required: [
+        "whatTheyKnow",
+        "howTheyRunIt",
+        "technicalDepth",
+        "surfaceDemand",
+        "layers",
+        "retriggers",
+        "openingTemperature",
+        "openingLine",
+      ],
+    },
+  },
+  required: [
+    ...personaSchema.required.filter(
+      (key) =>
+        key !== "surfaceNeeds" &&
+        key !== "hiddenNeeds" &&
+        key !== "contradictions",
+    ),
+    "escalation",
+  ],
+} as const;
+
+export const escalationScorecardSchema = {
+  type: "object" as const,
+  properties: {
+    narrativeSummary: { type: "string" },
+    depth: {
+      type: "object" as const,
+      properties: {
+        layers: {
+          type: "object" as const,
+          properties: {
+            businessImpact: depthLayerSchema,
+            trustBreach: depthLayerSchema,
+            contradiction: depthLayerSchema,
+            personalStakes: depthLayerSchema,
+            realAsk: depthLayerSchema,
+          },
+          required: [
+            "businessImpact",
+            "trustBreach",
+            "contradiction",
+            "personalStakes",
+            "realAsk",
+          ],
+        },
+        explanation: { type: "string" },
+      },
+      required: ["layers", "explanation"],
+    },
+    dimensions: {
+      type: "object" as const,
+      properties: {
+        empathyAndOwnership: dimensionScoreSchema,
+        composure: dimensionScoreSchema,
+        commitments: dimensionScoreSchema,
+        listeningAndBuilding: dimensionScoreSchema,
+        explainingTheCause: dimensionScoreSchema,
+      },
+      required: [
+        "empathyAndOwnership",
+        "composure",
+        "commitments",
+        "listeningAndBuilding",
+        "explainingTheCause",
+      ],
+    },
+    claims: {
+      type: "array",
+      items: {
+        type: "object" as const,
+        properties: {
+          quote: { type: "string" },
+          verdict: {
+            type: "string",
+            enum: ["MATCHES", "BEYOND", "CONTRADICTS", "DISCLOSES_INTERNAL"],
+          },
+          rcaSection: { type: "string" },
+          explanation: { type: "string" },
+        },
+        required: ["quote", "verdict", "rcaSection", "explanation"],
+      },
+    },
+    highlightedMoments: scorecardSchema.properties.highlightedMoments,
+    personaAnnotations: scorecardSchema.properties.personaAnnotations,
+  },
+  required: [
+    "narrativeSummary",
+    "depth",
+    "dimensions",
+    "claims",
+    "highlightedMoments",
+    "personaAnnotations",
+  ],
+} as const;
