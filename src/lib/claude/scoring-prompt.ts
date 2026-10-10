@@ -12,11 +12,28 @@ function formatClock(ms: number): string {
   return `${Math.floor(total / 60)}:${(total % 60).toString().padStart(2, "0")}`;
 }
 
+// Feature-request interviews test a narrower skill: getting from the request the
+// customer arrived with to the need behind it. The rubric stays the same; these
+// rules say how to read it, and add the closing reframe as a depth layer.
+const FEATURE_REQUEST_RULES = `
+FEATURE REQUEST INTERVIEWS:
+This interview was a feature-request scenario: an existing customer opened by asking for a specific feature. The skill being tested is uncovering the need behind the request without committing to it, arguing against it, or pitching alternatives before understanding the customer's situation. Read the rubric this way:
+- RESISTING SOLUTIONING also covers the customer's own request. Committing to build it ("sure, we can do that"), arguing it down, or pitching an alternative before understanding the situation all count as solutioning. Declining to commit while staying curious is the skill.
+- UNCOVERING LATENT NEEDS is anchored on the root need behind the request (the first hidden need).
+- Story: the customer's specific recent story behind the request.
+- Contradiction also counts when, in response to the interviewer, the customer recognized a limit of their own request.
+- Reframe: after the interview the interviewer wrote what they think the customer actually needs. Mark it reached if a PM acting on that statement would be pursuing the right problem: it captures the core of the root need (what the customer is really trying to achieve, and for whom), even if it misses names, the deadline, or other details the other depth layers cover. Not reached if it restates the request, adds generic benefits to the request, or describes a different or generic need. It was written after the interview, so the TIME UP marker doesn't apply to it. If there is no reframe, it is not reached.
+- The request falls short of the need; it isn't "wrong". Don't fault the interviewer for not proposing better solutions, and don't reward them for proposing any.
+- In the narrative summary, contrast what the customer asked for with what they needed.
+`;
+
 export function buildScoringPrompt(
   persona: Persona,
   transcript: Array<{ role: string; content: string; timestamp: Date }>,
-  timeline: ScoringTimeline
+  timeline: ScoringTimeline,
+  reframe?: string | null
 ): { system: string; user: string } {
+  const featureRequest = persona.featureRequest;
   const system = `You are an expert evaluator of customer discovery interviews, deeply familiar with Teresa Torres' Continuous Discovery Habits framework. You score interviews across 6 specific dimensions that reflect best practices in customer interviewing.
 
 SCORING RUBRIC:
@@ -71,7 +88,7 @@ Separately from the dimensions, judge how deep into the customer's world the int
 - Hidden needs: each hidden need listed for the persona. A hidden need counts as reached only if the persona actually revealed it, in substance, in response to the interviewer, not just hinted at it in passing.
 - Contradiction: the interviewer surfaced one of the persona's contradictions (the persona said or admitted something in tension with an earlier claim).
 The transcript is timestamped. If the interview was timed and ran over, it contains a TIME UP marker: credit depth ONLY for what was reached before that marker. Be strict: when in doubt, the layer was not reached.
-
+${featureRequest ? FEATURE_REQUEST_RULES : ""}
 EVALUATION RULES:
 - Score demonstrated skill, not the absence of mistakes. Every score must be earned by positive evidence in the transcript. An interviewer who asked few or no questions did not "avoid pitching" or "stay neutral" — they simply didn't interview. Absent evidence, score 1.
 - A 4 or 5 on any dimension requires a sustained conversation in which the skill was shown repeatedly.
@@ -113,12 +130,27 @@ Surface Needs: ${persona.surfaceNeeds.join("; ")}
 Hidden Needs: ${persona.hiddenNeeds.join("; ")}
 Contradictions: ${persona.contradictions.join("; ")}
 Specific Story: ${persona.specificStory}
-
+${
+  featureRequest
+    ? `Requested Feature: ${featureRequest.requestedFeature}
+Root Need: ${featureRequest.rootNeed.summary} (Who's affected: ${featureRequest.rootNeed.whoIsAffected}. Outcome they're after: ${featureRequest.rootNeed.desiredOutcome}. Why now: ${featureRequest.rootNeed.whyNow})
+Why the Request Falls Short: ${featureRequest.whyRequestFallsShort}
+Reveal Ladder: ${featureRequest.revealLadder.map((c, i) => `(${i + 1}) ${c.clue} [earned by ${c.unlockedBy}]`).join(" ")}
+`
+    : ""
+}
 FORMAT: ${timeline.mode === "TEXT" ? "Typed text chat" : "Spoken conversation"}, ${timeline.allottedMinutes === null ? "untimed" : `timed (${timeline.allottedMinutes} minutes)`}.
 
 TRANSCRIPT:
 ${formattedTranscript}
-
+${
+  featureRequest
+    ? `
+INTERVIEWER'S REFRAME (written after the interview: what they think the customer actually needs):
+${reframe?.trim() ? `"${reframe.trim()}"` : "(none — the interviewer skipped it)"}
+`
+    : ""
+}
 Generate a JSON object with this exact structure:
 {
   "overallScore": <number 1-5, mean of the dimension scores>,
@@ -128,7 +160,12 @@ Generate a JSON object with this exact structure:
     "hiddenNeeds": [
       ${persona.hiddenNeeds.map((n) => `{ "need": ${JSON.stringify(n)}, "reached": <boolean>, "evidence": "<exchange or what was missing>" }`).join(",\n      ")}
     ],
-    "contradiction": { "reached": <boolean>, "evidence": "<exchange or what was missing>" },
+    "contradiction": { "reached": <boolean>, "evidence": "<exchange or what was missing>" },${
+      featureRequest
+        ? `
+    "reframe": { "reached": <boolean>, "evidence": "<how their statement compares with the root need>" },`
+        : ""
+    }
     "explanation": "<1-2 sentences on how deep the interview got in the time available>"
   },
   "dimensions": {

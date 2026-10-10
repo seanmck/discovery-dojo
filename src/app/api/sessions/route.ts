@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { generateStructuredResponse } from "@/lib/claude/client";
-import { buildPersonaGenerationPrompt } from "@/lib/claude/persona-prompt";
+import {
+  buildFeatureRequestPersonaPrompt,
+  buildPersonaGenerationPrompt,
+} from "@/lib/claude/persona-prompt";
 import { personaSchema } from "@/lib/claude/schemas";
+import { generateFeatureRequestPersona } from "@/lib/claude/feature-request";
 import { generatePersonaPortrait } from "@/lib/openai/portrait";
 import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 import { selectElevenLabsVoice } from "@/lib/elevenlabs/voices";
@@ -15,7 +19,10 @@ import {
 } from "@/types/session";
 
 const createSessionSchema = z.object({
+  scenario: z.enum(["DISCOVERY", "FEATURE_REQUEST"]).default("DISCOVERY"),
   contextSeed: z.string().min(10, "Context seed must be at least 10 characters"),
+  // FEATURE_REQUEST only: a request the PM keeps hearing, to practice against.
+  featureRequest: z.string().trim().max(200).optional(),
   difficulty: z.enum(["FRIENDLY", "REALISTIC", "TOUGH"]),
   mode: z.enum(["TEXT", "AUDIO", "VIDEO"]),
   timed: z.boolean().default(false),
@@ -38,7 +45,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const { contextSeed, difficulty, mode, timed } = parsed.data;
+    const { scenario, contextSeed, featureRequest, difficulty, mode, timed } =
+      parsed.data;
 
     // Reject disabled modes
     if (mode === "AUDIO" && process.env.ENABLE_AUDIO_MODE !== "true") {
@@ -49,15 +57,21 @@ export async function POST(request: Request) {
     }
 
     // Generate persona via Claude
-    const { system, user, gender } = buildPersonaGenerationPrompt(
-      contextSeed,
-      difficulty as Difficulty
-    );
-    const generated = await generateStructuredResponse<Persona>(system, user, personaSchema, {
-      maxTokens: 4096,
-      workload: "persona",
-      effort: "medium",
-    });
+    const isFeatureRequest = scenario === "FEATURE_REQUEST";
+    const { system, user, gender } = isFeatureRequest
+      ? buildFeatureRequestPersonaPrompt(
+          contextSeed,
+          difficulty as Difficulty,
+          featureRequest || undefined
+        )
+      : buildPersonaGenerationPrompt(contextSeed, difficulty as Difficulty);
+    const generated = isFeatureRequest
+      ? (await generateFeatureRequestPersona(system, user)).persona
+      : await generateStructuredResponse<Persona>(system, user, personaSchema, {
+          maxTokens: 4096,
+          workload: "persona",
+          effort: "medium",
+        });
     const persona: Persona = { ...generated, gender };
 
     // Voice sessions on ElevenLabs need a library voice matched to the persona.
@@ -67,13 +81,17 @@ export async function POST(request: Request) {
       if (elevenLabsVoiceId) persona.elevenLabsVoiceId = elevenLabsVoiceId;
     }
 
-    const greeting = `Hi, I'm ${persona.name}. I'm ${persona.occupation} at ${persona.company}. What did you want to chat about?`;
+    // A feature-request customer opens by asking for their feature.
+    const greeting =
+      persona.featureRequest?.openingLine ??
+      `Hi, I'm ${persona.name}. I'm ${persona.occupation} at ${persona.company}. What did you want to chat about?`;
 
     // Create the session with a persisted greeting so voice interviews begin
     // like a conversation instead of waiting for the interviewer to speak first.
     const interviewSession = await prisma.interviewSession.create({
       data: {
         userId: session.user.id,
+        scenario,
         contextSeed,
         difficulty,
         mode,
@@ -143,6 +161,7 @@ export async function GET() {
     return NextResponse.json(
       sessions.map((s) => ({
         id: s.id,
+        scenario: s.scenario,
         contextSeed: s.contextSeed,
         difficulty: s.difficulty,
         mode: s.mode,

@@ -95,6 +95,9 @@ export function DepthReached({ depth }: DepthReachedProps) {
             <Layer key={i} label={`Hidden need: ${n.need}`} layer={n} />
           ))}
           <Layer label="A contradiction in their view" layer={depth.contradiction} />
+          {depth.reframe && (
+            <Layer label="Your reframe of their need" layer={depth.reframe} />
+          )}
         </ol>
         {depth.techniqueCeiling < 5 && (
           <p className="text-xs text-muted-foreground">

@@ -1,3 +1,6 @@
+import type { FeatureRequestScenario, Persona } from "@/types/session";
+import { GAP_ARCHETYPES, STAKES_LEVELS } from "./persona-prompt";
+
 export const personaSchema = {
   type: "object" as const,
   properties: {
@@ -54,6 +57,110 @@ export const personaSchema = {
     "voiceAccent",
   ],
 } as const;
+
+// Structured output is generated in property order. The feature-request
+// persona runs: who they are → root need → causal chain → request → why it
+// falls short → needs and story → clue ladder drawn from the story → opening
+// line. Request after need keeps the need from being invented to fit the
+// request; ladder and opening line after the story keep the model from
+// stubbing them out (it wrote "x" placeholders when they came first).
+const featureRequestCoreSchema = {
+  type: "object" as const,
+  properties: {
+    gapArchetype: { type: "string", enum: GAP_ARCHETYPES.map((a) => a.id) },
+    stakes: { type: "string", enum: STAKES_LEVELS.map((s) => s.id) },
+    reflexiveNeeds: { type: "array", items: { type: "string" } },
+    rootNeed: {
+      type: "object" as const,
+      properties: {
+        summary: { type: "string" },
+        whoIsAffected: { type: "string" },
+        desiredOutcome: { type: "string" },
+        whyNow: { type: "string" },
+      },
+      required: ["summary", "whoIsAffected", "desiredOutcome", "whyNow"],
+    },
+    causalChain: { type: "array", items: { type: "string" } },
+    requestedFeature: { type: "string" },
+    customerRationale: { type: "string" },
+    whyRequestFallsShort: { type: "string" },
+    nearTermReason: { type: "string" },
+    betterDirections: { type: "array", items: { type: "string" } },
+  },
+  required: [
+    "gapArchetype",
+    "stakes",
+    "reflexiveNeeds",
+    "rootNeed",
+    "causalChain",
+    "requestedFeature",
+    "customerRationale",
+    "whyRequestFallsShort",
+    "nearTermReason",
+    "betterDirections",
+  ],
+} as const;
+
+const p = personaSchema.properties;
+
+export const featureRequestPersonaSchema = {
+  type: "object" as const,
+  properties: {
+    name: p.name,
+    age: p.age,
+    occupation: p.occupation,
+    company: p.company,
+    industry: p.industry,
+    personality: p.personality,
+    backgroundDetails: p.backgroundDetails,
+    featureRequest: featureRequestCoreSchema,
+    hiddenNeeds: p.hiddenNeeds,
+    surfaceNeeds: p.surfaceNeeds,
+    specificStory: p.specificStory,
+    contradictions: p.contradictions,
+    revealLadder: {
+      type: "array",
+      items: {
+        type: "object" as const,
+        properties: {
+          unlockedBy: { type: "string" },
+          clue: { type: "string" },
+        },
+        required: ["unlockedBy", "clue"],
+      },
+    },
+    communicationStyle: p.communicationStyle,
+    openingLine: { type: "string" },
+    voiceId: p.voiceId,
+    voiceInstructions: p.voiceInstructions,
+    voiceDescriptors: p.voiceDescriptors,
+    upbringing: p.upbringing,
+    voiceAccent: p.voiceAccent,
+  },
+  required: [
+    ...personaSchema.required,
+    "featureRequest",
+    "revealLadder",
+    "openingLine",
+  ],
+} as const;
+
+/** What featureRequestPersonaSchema generates, before it's folded into a Persona. */
+export type GeneratedFeatureRequestPersona = Omit<Persona, "featureRequest"> & {
+  featureRequest: Omit<FeatureRequestScenario, "revealLadder" | "openingLine">;
+  revealLadder: FeatureRequestScenario["revealLadder"];
+  openingLine: string;
+};
+
+/** Folds the separately generated ladder and opening line into featureRequest. */
+export function toFeatureRequestPersona({
+  revealLadder,
+  openingLine,
+  featureRequest,
+  ...persona
+}: GeneratedFeatureRequestPersona): Persona {
+  return { ...persona, featureRequest: { ...featureRequest, revealLadder, openingLine } };
+}
 
 const dimensionScoreSchema = {
   type: "object" as const,
@@ -153,4 +260,17 @@ export const scorecardSchema = {
     "highlightedMoments",
     "personaAnnotations",
   ],
+} as const;
+
+/** The scorecard schema with a required reframe depth layer (FEATURE_REQUEST). */
+export const featureRequestScorecardSchema = {
+  ...scorecardSchema,
+  properties: {
+    ...scorecardSchema.properties,
+    depth: {
+      ...depthSchema,
+      properties: { ...depthSchema.properties, reframe: depthLayerSchema },
+      required: [...depthSchema.required, "reframe"],
+    },
+  },
 } as const;

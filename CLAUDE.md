@@ -30,9 +30,11 @@ No test framework is configured yet.
 
 ### Core Flow
 
-1. User creates session with context seed + difficulty → API generates AI persona via Claude
+1. User creates session with scenario + context seed + difficulty → API generates AI persona via Claude
 2. User conducts text interview → each message round-trips through Claude conversation prompt
 3. User ends session → Claude scores transcript across 6 technique dimensions plus depth → scorecard saved
+
+Two scenarios (`InterviewSession.scenario`): `DISCOVERY` (open problem-space interview) and `FEATURE_REQUEST` (an existing customer opens by asking for a specific feature; the PM uncovers the need behind it, then writes a closing "reframe" of that need before the debrief).
 
 ### Key Directories
 
@@ -83,6 +85,13 @@ Session status flow: `SETUP` → `ACTIVE` → `COMPLETED`
 ### Scoring
 
 Interviews are untimed by default; users can opt into a timed 15-minute interview (`durationMinutes` = 15, null = untimed). Claude judges the 6 technique dimensions plus which depth layers were reached (specific story, each hidden need, a contradiction); in timed interviews, only layers reached before time ran out count. The arithmetic lives in `src/lib/scoring/depth.ts`, not the prompt: depth score = layers reached vs. layers expected (80% of the persona's layers; 60% for timed text, since typing is slower); each technique dimension is capped at `floor(depth) + 1`; overall = half depth, half technique mean.
+
+### Feature Request scenario
+
+- Persona carries `featureRequest` (`src/types/session.ts`): root need, causal chain, the request, why it falls short, a reveal ladder of clues, and the opening line (used as the greeting). Conversation and scoring prompts switch on `persona.featureRequest`, so DISCOVERY prompts are unchanged.
+- Generation (`buildFeatureRequestPersonaPrompt`) samples a gap archetype and stakes level in code to avoid clichés. `featureRequestPersonaSchema` property order is deliberate: structured output is generated in order, so need → request keeps the need from being invented to fit the request, and the ladder/opening line come after the story (placed earlier, the model stubbed them with "x"). `toFeatureRequestPersona` folds them back into `featureRequest`.
+- Structured output can't enforce non-empty strings; `generateFeatureRequestPersona` (`src/lib/claude/feature-request.ts`) regenerates incomplete personas (up to 3 attempts).
+- Scoring adds a `reframe` depth layer (the PM's closing statement, `InterviewSession.reframe`), counted in `scoreDepth` only when present.
 
 ### Provider Pattern
 

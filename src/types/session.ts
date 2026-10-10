@@ -3,6 +3,9 @@ export type Mode = "TEXT" | "AUDIO" | "VIDEO";
 export type SessionStatus = "SETUP" | "ACTIVE" | "COMPLETED";
 export type MessageRole = "USER" | "ASSISTANT";
 export type PersonaGender = "male" | "female";
+/** DISCOVERY: open problem-space interview. FEATURE_REQUEST: an existing customer
+ *  arrives asking for a specific feature; the PM uncovers the need behind it. */
+export type Scenario = "DISCOVERY" | "FEATURE_REQUEST";
 
 /** Length of a timed interview. Untimed sessions store null. */
 export const TIMED_DURATION_MINUTES = 15;
@@ -34,6 +37,47 @@ export interface Persona {
   voiceAccent?: string;
   /** ElevenLabs voice chosen for this persona when TTS_PROVIDER=elevenlabs. */
   elevenLabsVoiceId?: string;
+  /** Present only on FEATURE_REQUEST personas. */
+  featureRequest?: FeatureRequestScenario;
+}
+
+/** A clue the customer gives up only when asked the right kind of question. */
+export interface RevealClue {
+  /** The kind of question that earns this clue. */
+  unlockedBy: string;
+  /** What the customer reveals once it's earned. */
+  clue: string;
+}
+
+/**
+ * The request a customer arrives with and the need underneath it. Fields are
+ * generated in this order (need first, request last) so the request is
+ * derived from the need rather than the need invented to fit the request.
+ */
+export interface FeatureRequestScenario {
+  gapArchetype: string;
+  stakes: string;
+  /** Needs a PM would reflexively assume behind the request; generated first so the root need goes beyond them. */
+  reflexiveNeeds: string[];
+  rootNeed: {
+    summary: string;
+    whoIsAffected: string;
+    desiredOutcome: string;
+    whyNow: string;
+  };
+  causalChain: string[];
+  requestedFeature: string;
+  /** What they say when simply asked why: true, but shallow. */
+  customerRationale: string;
+  /** What would still be broken if the PM shipped exactly the request. */
+  whyRequestFallsShort: string;
+  /** Why they'd still want the request even once the real need is understood. */
+  nearTermReason: string;
+  betterDirections: string[];
+  /** Ordered vague to specific. */
+  revealLadder: RevealClue[];
+  /** The customer's first words: a hello, then the request. */
+  openingLine: string;
 }
 
 export interface SessionMessage {
@@ -44,6 +88,7 @@ export interface SessionMessage {
 }
 
 export interface SessionConfig {
+  scenario: Scenario;
   contextSeed: string;
   difficulty: Difficulty;
   mode: Mode;
@@ -53,6 +98,7 @@ export interface SessionConfig {
 
 export interface InterviewSessionData {
   id: string;
+  scenario: Scenario;
   contextSeed: string;
   difficulty: Difficulty;
   mode: Mode;

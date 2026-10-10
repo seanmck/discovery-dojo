@@ -13,6 +13,7 @@ import { MessageSquare, Calendar, ArrowRight } from "lucide-react";
 
 interface SessionSummary {
   id: string;
+  scenario: string;
   contextSeed: string;
   difficulty: string;
   mode: string;
@@ -86,6 +87,9 @@ export function SessionList({ sessions }: SessionListProps) {
                   >
                     {session.status === "COMPLETED" ? "Completed" : "Active"}
                   </Badge>
+                  {session.scenario === "FEATURE_REQUEST" && (
+                    <Badge variant="outline">Feature request</Badge>
+                  )}
                   <Badge variant="outline">{session.difficulty}</Badge>
                   <Badge variant="outline">{session.mode}</Badge>
                 </div>

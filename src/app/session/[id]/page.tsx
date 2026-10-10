@@ -5,7 +5,7 @@ import { InterviewView } from "@/components/session/InterviewView";
 import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 import { isElevenLabsStreamingEnabled } from "@/lib/elevenlabs/speech-stream";
 import { ensurePersonaVoice } from "@/lib/elevenlabs/voices";
-import type { Mode, Persona } from "@/types/session";
+import type { Mode, Persona, Scenario } from "@/types/session";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -23,6 +23,7 @@ export default async function SessionPage({ params }: Props) {
     where: { id, userId: session.user.id },
     select: {
       id: true,
+      scenario: true,
       difficulty: true,
       contextSeed: true,
       mode: true,
@@ -70,6 +71,7 @@ export default async function SessionPage({ params }: Props) {
   return (
     <InterviewView
       sessionId={interviewSession.id}
+      scenario={interviewSession.scenario as Scenario}
       difficulty={interviewSession.difficulty}
       contextSeed={interviewSession.contextSeed}
       startedAt={

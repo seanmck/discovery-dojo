@@ -6,14 +6,29 @@ import {
   TIMED_DURATION_MINUTES,
   type Difficulty,
   type Mode,
+  type Scenario,
 } from "@/types/session";
 
-const STEPS = [
-  "Crafting personality",
-  "Building backstory",
-  "Setting the scene",
-  "Preparing interview",
-];
+const STEPS: Record<Scenario, string[]> = {
+  DISCOVERY: [
+    "Crafting personality",
+    "Building backstory",
+    "Setting the scene",
+    "Preparing interview",
+  ],
+  FEATURE_REQUEST: [
+    "Finding the real need",
+    "Shaping their request",
+    "Building backstory",
+    "Preparing interview",
+  ],
+};
+
+/** Typical persona generation time; the feature-request scenario is about twice the size. */
+const EXPECTED_SECONDS: Record<Scenario, number> = {
+  DISCOVERY: 10,
+  FEATURE_REQUEST: 30,
+};
 
 const DIFFICULTY: Record<Difficulty, { label: string; dot: string }> = {
   FRIENDLY: { label: "Friendly", dot: "bg-emerald-500" },
@@ -32,6 +47,7 @@ const RING_RADIUS = 62;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 interface SetupLoadingProps {
+  scenario: Scenario;
   contextSeed: string;
   difficulty: Difficulty;
   mode: Mode;
@@ -43,13 +59,15 @@ interface SetupLoadingProps {
 }
 
 export function SetupLoading({
+  scenario,
   contextSeed,
   difficulty,
   mode,
   timed,
   done = false,
-  expectedSeconds = 10,
+  expectedSeconds = EXPECTED_SECONDS[scenario],
 }: SetupLoadingProps) {
+  const steps = STEPS[scenario];
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -69,8 +87,8 @@ export function SetupLoading({
     ? 1
     : 0.95 * Math.min(1, (1 - Math.exp((-3 * elapsed) / expectedSeconds)) / k);
   const stepIdx = done
-    ? STEPS.length
-    : Math.min(STEPS.length - 1, Math.floor(elapsed / (expectedSeconds / STEPS.length)));
+    ? steps.length
+    : Math.min(steps.length - 1, Math.floor(elapsed / (expectedSeconds / steps.length)));
   const diff = DIFFICULTY[difficulty];
 
   return (
@@ -116,7 +134,7 @@ export function SetupLoading({
           {done ? "Ready" : "Setting up your interview"}
         </span>
         <h2 key={stepIdx} className="text-2xl font-semibold tracking-tight animate-fade-in">
-          {done ? "Your interviewee is ready" : `${STEPS[stepIdx]}…`}
+          {done ? "Your interviewee is ready" : `${steps[stepIdx]}…`}
         </h2>
         <p className="text-sm text-muted-foreground">
           {done ? "Starting interview…" : `Usually takes about ${expectedSeconds} seconds`}
@@ -125,7 +143,7 @@ export function SetupLoading({
 
       {/* Steps */}
       <ol className="flex w-full max-w-[300px] flex-col gap-3">
-        {STEPS.map((label, i) => {
+        {steps.map((label, i) => {
           const complete = i < stepIdx;
           const active = i === stepIdx;
           return (
@@ -154,6 +172,9 @@ export function SetupLoading({
         <span className="text-xs font-medium text-muted-foreground">Based on your context</span>
         <p className="line-clamp-2 text-sm leading-relaxed text-pretty">{contextSeed}</p>
         <div className="flex flex-wrap gap-1.5">
+          {scenario === "FEATURE_REQUEST" && (
+            <Chip dot="bg-primary">Feature request</Chip>
+          )}
           <Chip dot={diff.dot}>{diff.label}</Chip>
           <Chip dot="bg-muted-foreground">
             {timed ? `Timed · ${TIMED_DURATION_MINUTES} min` : "Untimed"}

@@ -25,6 +25,8 @@ export interface DepthAssessment {
   story: DepthLayer;
   hiddenNeeds: Array<DepthLayer & { need: string }>;
   contradiction: DepthLayer;
+  /** FEATURE_REQUEST only: whether the PM's closing statement captured the root need. */
+  reframe?: DepthLayer;
   explanation: string;
   pointsReached: number;
   pointsTarget: number;

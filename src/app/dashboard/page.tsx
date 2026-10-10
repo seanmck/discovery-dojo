@@ -28,6 +28,7 @@ export default async function DashboardPage() {
 
   const sessionData = sessions.map((s) => ({
     id: s.id,
+    scenario: s.scenario,
     contextSeed: s.contextSeed,
     difficulty: s.difficulty,
     mode: s.mode,

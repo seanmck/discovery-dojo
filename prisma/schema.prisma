@@ -59,11 +59,13 @@ model InterviewSession {
   id          String     @id @default(cuid())
   userId      String
   user        User       @relation(fields: [userId], references: [id])
+  scenario    String     @default("DISCOVERY") // DISCOVERY | FEATURE_REQUEST
   contextSeed String     @db.Text
   difficulty  String     // FRIENDLY | REALISTIC | TOUGH
   mode        String     // TEXT | AUDIO | VIDEO
   durationMinutes Int?   // Set for timed interviews; null = untimed
   status      String     @default("SETUP") // SETUP | ACTIVE | COMPLETED
+  reframe     String?    @db.Text // FEATURE_REQUEST: the PM's closing statement of the customer's need
   persona        Json       // Full generated persona (hidden until debrief)
   personaImage     Bytes?    // Portrait image bytes from DALL-E
   personaImageType String?   // MIME type (e.g., "image/png")

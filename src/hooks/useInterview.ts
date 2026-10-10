@@ -18,7 +18,8 @@ interface UseInterviewReturn {
   error: string | null;
   sendMessage: (content: string) => Promise<void>;
   interruptResponse: () => void;
-  endSession: () => Promise<void>;
+  /** `reframe` is the PM's closing statement of the need (feature-request interviews). */
+  endSession: (reframe?: string) => Promise<void>;
   isEnding: boolean;
 }
 
@@ -173,7 +174,7 @@ export function useInterview({
     [sessionId],
   );
 
-  const endSession = useCallback(async () => {
+  const endSession = useCallback(async (reframe?: string) => {
     interruptResponse();
     setIsEnding(true);
     setError(null);
@@ -181,6 +182,10 @@ export function useInterview({
     try {
       const response = await fetch(`/api/sessions/${sessionId}/debrief`, {
         method: "POST",
+        ...(reframe !== undefined && {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reframe }),
+        }),
       });
 
       if (!response.ok) {
@@ -190,6 +195,7 @@ export function useInterview({
 
       trackEvent("debrief_generated", {
         messageCount: messageCountRef.current,
+        ...(reframe !== undefined && { reframe: reframe ? "written" : "skipped" }),
       });
       window.location.href = `/session/${sessionId}/debrief`;
     } catch (caughtError) {
