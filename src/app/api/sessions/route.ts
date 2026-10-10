@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { generateStructuredResponse } from "@/lib/claude/client";
-import { buildPersonaGenerationPrompt } from "@/lib/claude/persona-prompt";
+import {
+  buildFeatureRequestPersonaPrompt,
+  buildPersonaGenerationPrompt,
+} from "@/lib/claude/persona-prompt";
 import { personaSchema } from "@/lib/claude/schemas";
+import { generateFeatureRequestPersona } from "@/lib/claude/feature-request";
 import { generateEscalation } from "@/lib/escalation/generate";
 import { savePortraitInBackground, withMatchedVoice } from "@/lib/session-setup";
 import { z } from "zod";
@@ -15,7 +19,9 @@ import {
 
 const createSessionSchema = z
   .object({
-    scenario: z.enum(["DISCOVERY", "ESCALATION"]).default("DISCOVERY"),
+    scenario: z
+      .enum(["DISCOVERY", "ESCALATION", "FEATURE_REQUEST"])
+      .default("DISCOVERY"),
     contextSeed: z.string().trim(),
     difficulty: z.enum(["FRIENDLY", "REALISTIC", "TOUGH"]),
     mode: z.enum(["TEXT", "AUDIO", "VIDEO"]),
@@ -24,6 +30,8 @@ const createSessionSchema = z
     role: z
       .enum(["PRODUCT_MANAGER", "ENGINEERING_MANAGER", "ACCOUNT_EXECUTIVE"])
       .default("PRODUCT_MANAGER"),
+    /** FEATURE_REQUEST only: a request the PM keeps hearing, to practice against. */
+    featureRequest: z.string().trim().max(200).optional(),
   })
   .superRefine((value, ctx) => {
     // An escalation seed can be just a product name ("Azure VM Scale Sets").
@@ -57,7 +65,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const { scenario, contextSeed, difficulty, mode, timed, role } = parsed.data;
+    const { scenario, contextSeed, difficulty, mode, timed, role, featureRequest } =
+      parsed.data;
 
     // Reject disabled modes
     if (mode === "AUDIO" && process.env.ENABLE_AUDIO_MODE !== "true") {
@@ -91,24 +100,34 @@ export async function POST(request: Request) {
     }
 
     // Generate persona via Claude
-    const { system, user, gender } = buildPersonaGenerationPrompt(
-      contextSeed,
-      difficulty as Difficulty
-    );
-    const generated = await generateStructuredResponse<Persona>(system, user, personaSchema, {
-      maxTokens: 4096,
-      workload: "persona",
-      effort: "medium",
-    });
+    const isFeatureRequest = scenario === "FEATURE_REQUEST";
+    const { system, user, gender } = isFeatureRequest
+      ? buildFeatureRequestPersonaPrompt(
+          contextSeed,
+          difficulty as Difficulty,
+          featureRequest || undefined
+        )
+      : buildPersonaGenerationPrompt(contextSeed, difficulty as Difficulty);
+    const generated = isFeatureRequest
+      ? (await generateFeatureRequestPersona(system, user)).persona
+      : await generateStructuredResponse<Persona>(system, user, personaSchema, {
+          maxTokens: 4096,
+          workload: "persona",
+          effort: "medium",
+        });
     const persona = await withMatchedVoice({ ...generated, gender }, mode);
 
-    const greeting = `Hi, I'm ${persona.name}. I'm ${persona.occupation} at ${persona.company}. What did you want to chat about?`;
+    // A feature-request customer opens by asking for their feature.
+    const greeting =
+      persona.featureRequest?.openingLine ??
+      `Hi, I'm ${persona.name}. I'm ${persona.occupation} at ${persona.company}. What did you want to chat about?`;
 
     // Create the session with a persisted greeting so voice interviews begin
     // like a conversation instead of waiting for the interviewer to speak first.
     const interviewSession = await prisma.interviewSession.create({
       data: {
         userId: session.user.id,
+        scenario,
         contextSeed,
         difficulty,
         mode,

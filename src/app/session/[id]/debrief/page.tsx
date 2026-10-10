@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { Scorecard } from "@/components/debrief/Scorecard";
 import { HighlightedMoments } from "@/components/debrief/HighlightedMoments";
 import { PersonaReveal } from "@/components/debrief/PersonaReveal";
+import { RequestVsNeed } from "@/components/debrief/RequestVsNeed";
 import { Button } from "@/components/ui/button";
 import { EscalationScorecard } from "@/components/debrief/EscalationScorecard";
 import { RetakeButton } from "@/components/debrief/RetakeButton";
@@ -183,6 +184,13 @@ export default async function DebriefPage({ params }: Props) {
 
       <div className="space-y-8">
         <Scorecard scorecard={scorecardData} />
+        {personaRevealData.persona.featureRequest && (
+          <RequestVsNeed
+            scenario={personaRevealData.persona.featureRequest}
+            personaFirstName={personaRevealData.persona.name.split(" ")[0]}
+            reframe={interviewSession.reframe}
+          />
+        )}
         <HighlightedMoments moments={scorecardData.highlightedMoments} />
         <PersonaReveal
           persona={scorecardData.personaReveal.persona}

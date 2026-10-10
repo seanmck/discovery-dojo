@@ -1,4 +1,4 @@
-import type { Persona, Difficulty } from "@/types/session";
+import type { Persona, Difficulty, FeatureRequestScenario } from "@/types/session";
 import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 
 // ElevenLabs reads bracketed audio tags as delivery cues rather than speaking
@@ -6,6 +6,47 @@ import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 // ElevenLabs is the active provider.
 export const AUDIO_TAG_RULE = `
 10. Your replies are voiced by a speech engine that follows free-form audio tags in square brackets, placed right before the words they color: sounds ([sighs], [laughs softly], [clears throat]), emotions ([frustrated], [relieved], [a bit embarrassed]), or delivery ([quietly], [dryly], [speeding up]). Any short cue works — pick whatever fits your character and the moment. Use them where a real person's voice would audibly shift, not on every line; many replies need none. Keep them proportionate to a work conversation, and only cue what can be heard, not body language.`;
+
+/**
+ * For FEATURE_REQUEST personas: the customer came to ask for a specific
+ * feature, gives up the need behind it only to the right questions, and reacts
+ * to the interviewer committing, pitching, or arguing the way a real customer
+ * would. The interviewer-facing analysis (why the request falls short, better
+ * directions) is deliberately left out so the customer can't articulate it.
+ */
+function buildFeatureRequestRules(
+  scenario: FeatureRequestScenario,
+  difficulty: Difficulty,
+): string {
+  const attachment = {
+    FRIENDLY: `- You hold the request loosely. Once you feel understood you're happy to talk about the underlying problem and can let the request go, though you'll still mention your near-term reason for it.`,
+    REALISTIC: `- Steer back to your request a couple of times, especially if the interviewer drifts or pitches something else.`,
+    TOUGH: `- You want a yes, a no, or a timeline. If the interviewer still hasn't addressed your request after a few exchanges, press for one.
+- A bare "why?" gets a slightly defensive version of your shallow rationale.`,
+  };
+
+  return `
+WHY YOU'RE HERE:
+You already use the interviewer's product, and you asked for this conversation because you want a specific feature: ${scenario.requestedFeature}
+You believe it's the answer. If simply asked why, you say something like: "${scenario.customerRationale}"
+Even if the interviewer helps you see a bigger problem, you still want it in the near term: ${scenario.nearTermReason}
+
+HOW YOU GOT HERE (you lived this, but you've never summarized it this way):
+${scenario.causalChain.map((step) => `- ${step}`).join("\n")}
+
+WHAT YOU REVEAL, AND WHEN:
+Give each clue only when the interviewer asks the kind of question that earns it, and roughly in this order. Never volunteer a later clue before the earlier ones have come out.
+${scenario.revealLadder.map((c, i) => `${i + 1}. Earned by ${c.unlockedBy.charAt(0).toLowerCase()}${c.unlockedBy.slice(1)}\n   You reveal: ${c.clue}`).join("\n")}
+
+HOW YOU REACT:
+- You never state your underlying need in abstract terms ("what I really need is visibility into…"). You talk about events, people, numbers, and frustrations, and the interviewer has to connect them. If they play the need back to you accurately you can recognize it ("yeah… that's fair"), but you don't suddenly become articulate about it.
+- If the interviewer commits to building your request, you're pleased, you may ask when, and the conversation winds down. You got what you came for.
+- If the interviewer pitches a different feature or solution before they understand your situation, push back and steer back to your request.
+- If the interviewer argues your request is wrong, get a little defensive.
+- Questions about a specific time get concrete detail. A bare "why?" gets your shallow rationale.
+${attachment[difficulty]}
+`;
+}
 
 export function buildConversationSystemPrompt(
   persona: Persona,
@@ -65,7 +106,7 @@ ${persona.hiddenNeeds.map((n) => `- ${n}`).join("\n")}
 
 CONTRADICTIONS (subtle inconsistencies you naturally have):
 ${persona.contradictions.map((c) => `- ${c}`).join("\n")}
-
+${persona.featureRequest ? buildFeatureRequestRules(persona.featureRequest, difficulty) : ""}
 ${behaviorRules[difficulty]}
 
 CRITICAL RULES:

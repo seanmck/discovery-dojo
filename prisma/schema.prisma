@@ -60,11 +60,12 @@ model InterviewSession {
   userId      String
   user        User       @relation(fields: [userId], references: [id])
   contextSeed String     @db.Text
-  scenario    String     @default("DISCOVERY") // DISCOVERY | ESCALATION
+  scenario    String     @default("DISCOVERY") // DISCOVERY | ESCALATION | FEATURE_REQUEST
   difficulty  String     // FRIENDLY | REALISTIC | TOUGH
   mode        String     // TEXT | AUDIO | VIDEO
   durationMinutes Int?   // Set for timed interviews; null = untimed
   status      String     @default("SETUP") // SETUP | ACTIVE | COMPLETED
+  reframe     String?    @db.Text // FEATURE_REQUEST: the PM's closing statement of the customer's need
   persona        Json       // Full generated persona (hidden until debrief)
   brief          Json?      // ESCALATION: incident, brief and RCA the interviewer sees and can edit
   personaImage     Bytes?    // Portrait image bytes from DALL-E

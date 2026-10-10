@@ -6,7 +6,7 @@ import { isElevenLabsTTSEnabled } from "@/lib/elevenlabs/client";
 import { isElevenLabsStreamingEnabled } from "@/lib/elevenlabs/speech-stream";
 import { ensurePersonaVoice } from "@/lib/elevenlabs/voices";
 import { BriefReview } from "@/components/escalation/BriefReview";
-import type { Difficulty, Mode, Persona } from "@/types/session";
+import type { Difficulty, Mode, Persona, Scenario } from "@/types/session";
 import type { EscalationBrief } from "@/types/escalation";
 
 interface Props {
@@ -104,6 +104,7 @@ export default async function SessionPage({ params }: Props) {
   return (
     <InterviewView
       sessionId={interviewSession.id}
+      scenario={interviewSession.scenario as Scenario}
       brief={brief}
       difficulty={interviewSession.difficulty}
       contextSeed={interviewSession.contextSeed}

@@ -4,7 +4,10 @@ import { prisma } from "@/lib/db";
 import { generateStructuredResponse } from "@/lib/claude/client";
 import { buildScoringPrompt } from "@/lib/claude/scoring-prompt";
 import { displayContent } from "@/lib/audio-tags";
-import { scorecardSchema } from "@/lib/claude/schemas";
+import {
+  featureRequestScorecardSchema,
+  scorecardSchema,
+} from "@/lib/claude/schemas";
 import {
   applyDepthToScores,
   scoreDepth,
@@ -14,9 +17,16 @@ import { scoreEscalationCall } from "@/lib/escalation/score";
 import type { Mode, Persona } from "@/types/session";
 import type { EscalationBrief } from "@/types/escalation";
 import type { ScorecardData } from "@/types/scoring";
+import { z } from "zod";
+
+// Only feature-request interviews send a body: the PM's closing statement of
+// what the customer actually needs.
+const debriefSchema = z.object({
+  reframe: z.string().trim().max(2000).optional(),
+});
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -26,6 +36,16 @@ export async function POST(
     }
 
     const { id } = await params;
+
+    const parsed = debriefSchema.safeParse(
+      await request.json().catch(() => ({}))
+    );
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid input", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
 
     const interviewSession = await prisma.interviewSession.findUnique({
       where: { id, userId: session.user.id },
@@ -51,6 +71,7 @@ export async function POST(
     }
 
     const persona = interviewSession.persona as unknown as Persona;
+    const reframe = persona.featureRequest ? parsed.data.reframe || null : null;
     const transcript = interviewSession.messages.map((m) => ({
       role: m.role,
       // Tags are voice cues; keep them out of the scorer's evidence quotes.
@@ -95,11 +116,12 @@ export async function POST(
 
     // Claude judges technique and which depth layers were reached; the depth
     // score, technique ceiling and overall score are computed here.
-    const { system, user } = buildScoringPrompt(persona, transcript, {
-      startedAt,
-      allottedMinutes,
-      mode,
-    });
+    const { system, user } = buildScoringPrompt(
+      persona,
+      transcript,
+      { startedAt, allottedMinutes, mode },
+      reframe
+    );
     const {
       depth: depthJudgement,
       personaAnnotations,
@@ -110,10 +132,12 @@ export async function POST(
           depth: RawDepthJudgement;
           personaAnnotations: string[];
         }
-      >(system, user, scorecardSchema, {
-        workload: "scoring",
-        effort: "medium",
-      });
+      >(
+        system,
+        user,
+        persona.featureRequest ? featureRequestScorecardSchema : scorecardSchema,
+        { workload: "scoring", effort: "medium" }
+      );
     const depth = scoreDepth(
       depthJudgement,
       persona.hiddenNeeds.length,
@@ -159,6 +183,7 @@ export async function POST(
       data: {
         status: "COMPLETED",
         endedAt,
+        reframe,
       },
     });
 

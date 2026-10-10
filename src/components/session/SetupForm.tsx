@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { trackEvent } from "@/lib/analytics/umami";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,7 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Search, Siren, Smile, User, Shield } from "lucide-react";
+import { MessageSquarePlus, Search, Siren, Smile, User, Shield } from "lucide-react";
 import {
   TIMED_DURATION_MINUTES,
   type Difficulty,
@@ -40,6 +41,12 @@ const scenarios: { value: Scenario; label: string; icon: React.ReactNode; descri
     label: "Incident escalation",
     icon: <Siren className="h-5 w-5 text-orange-600" />,
     description: "Take the call after an incident. Scored on understanding the impact, ownership and composure.",
+  },
+  {
+    value: "FEATURE_REQUEST",
+    label: "Feature request",
+    icon: <MessageSquarePlus className="h-5 w-5 text-sky-600" />,
+    description: "A customer asks for a specific feature. Scored on finding the need behind it.",
   },
 ];
 
@@ -75,6 +82,11 @@ const difficultyDescriptions: Record<Scenario, Record<Difficulty, string>> = {
     REALISTIC: "Angry. Needs ownership and a concrete plan.",
     TOUGH: "Furious, with executives watching. Re-escalates at any hedge.",
   },
+  FEATURE_REQUEST: {
+    FRIENDLY: "Holds the request loosely. Opens up once heard.",
+    REALISTIC: "Steers back to the request. Clues need story questions.",
+    TOUGH: "Wants a yes or a date. Pushes back on pitches.",
+  },
 };
 
 const baseModes: { value: Mode; label: string; description: string }[] = [
@@ -91,6 +103,10 @@ const timingDescriptions: Record<Scenario, { untimed: string; timed: string }> =
   ESCALATION: {
     untimed: "Take the call at your own pace.",
     timed: "They have fifteen minutes and mean it.",
+  },
+  FEATURE_REQUEST: {
+    untimed: "Take your time. Scored on how deep you get.",
+    timed: "A real-world challenge. Only depth reached in time counts.",
   },
 };
 
@@ -132,6 +148,7 @@ export function SetupForm({
   }));
   const [scenario, setScenario] = useState<Scenario>(initialScenario);
   const [contextSeed, setContextSeed] = useState(initialSeed);
+  const [featureRequest, setFeatureRequest] = useState("");
   const [role, setRole] = useState<EscalationRole>("PRODUCT_MANAGER");
   const [difficulty, setDifficulty] = useState<Difficulty>("REALISTIC");
   const [mode, setMode] = useState<Mode>("TEXT");
@@ -141,6 +158,7 @@ export function SetupForm({
   const [ready, setReady] = useState(false);
 
   const isEscalation = scenario === "ESCALATION";
+  const isFeatureRequest = scenario === "FEATURE_REQUEST";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -161,7 +179,16 @@ export function SetupForm({
       const res = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scenario, contextSeed: seed, difficulty, mode, timed, role }),
+        body: JSON.stringify({
+          scenario,
+          contextSeed: seed,
+          difficulty,
+          mode,
+          timed,
+          role,
+          ...(isFeatureRequest &&
+            featureRequest.trim() && { featureRequest: featureRequest.trim() }),
+        }),
       });
 
       if (!res.ok) {
@@ -171,7 +198,13 @@ export function SetupForm({
 
       const data = await res.json();
       setReady(true);
-      trackEvent("session_created", { scenario, difficulty, mode, timed });
+      trackEvent("session_created", {
+        scenario,
+        difficulty,
+        mode,
+        timed,
+        ...(isFeatureRequest && { requestSupplied: Boolean(featureRequest.trim()) }),
+      });
       // Brief "ready" beat so the loading screen can show completion.
       setTimeout(() => router.push(`/session/${data.id}`), 600);
     } catch (err) {
@@ -210,7 +243,7 @@ export function SetupForm({
               {/* Scenario */}
               <div className="space-y-3">
                 <Label>Scenario</Label>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
                   {scenarios.map((s) => (
                     <button
                       key={s.value}
@@ -261,6 +294,41 @@ export function SetupForm({
                     ))}
                   </div>
                 </div>
+              ) : isFeatureRequest ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="context">Your Product</Label>
+                    <Textarea
+                      id="context"
+                      placeholder="e.g., We're the PM team for a managed Kubernetes service. Our customers are platform teams at mid-size and large companies..."
+                      value={contextSeed}
+                      onChange={(e) => setContextSeed(e.target.value)}
+                      rows={4}
+                      className="resize-none"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Describe your product and who uses it. The more specific
+                      you are, the more realistic the customer and their request.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="feature-request">
+                      Request you keep hearing{" "}
+                      <span className="font-normal text-muted-foreground">(optional)</span>
+                    </Label>
+                    <Input
+                      id="feature-request"
+                      placeholder="e.g., Customers keep asking for SSO"
+                      value={featureRequest}
+                      onChange={(e) => setFeatureRequest(e.target.value)}
+                      maxLength={200}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Leave blank and the AI will invent a request. Either way,
+                      the need behind it stays hidden until your debrief.
+                    </p>
+                  </div>
+                </>
               ) : (
                 <div className="space-y-2">
                   <Label htmlFor="context">Context Seed</Label>

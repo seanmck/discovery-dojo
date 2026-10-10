@@ -1,8 +1,10 @@
 import type { EscalationPersonaDetails } from "./escalation";
 
 /** DISCOVERY: open problem-space interview. ESCALATION: a customer calls after
- *  an incident; the interviewer explains what happened and rebuilds trust. */
-export type Scenario = "DISCOVERY" | "ESCALATION";
+ *  an incident; the interviewer explains what happened and rebuilds trust.
+ *  FEATURE_REQUEST: an existing customer arrives asking for a specific feature;
+ *  the PM uncovers the need behind it. */
+export type Scenario = "DISCOVERY" | "ESCALATION" | "FEATURE_REQUEST";
 export type Difficulty = "FRIENDLY" | "REALISTIC" | "TOUGH";
 export type Mode = "TEXT" | "AUDIO" | "VIDEO";
 export type SessionStatus = "SETUP" | "ACTIVE" | "COMPLETED";
@@ -41,6 +43,47 @@ export interface Persona {
   elevenLabsVoiceId?: string;
   /** Present only on ESCALATION personas. */
   escalation?: EscalationPersonaDetails;
+  /** Present only on FEATURE_REQUEST personas. */
+  featureRequest?: FeatureRequestScenario;
+}
+
+/** A clue the customer gives up only when asked the right kind of question. */
+export interface RevealClue {
+  /** The kind of question that earns this clue. */
+  unlockedBy: string;
+  /** What the customer reveals once it's earned. */
+  clue: string;
+}
+
+/**
+ * The request a customer arrives with and the need underneath it. Fields are
+ * generated in this order (need first, request last) so the request is
+ * derived from the need rather than the need invented to fit the request.
+ */
+export interface FeatureRequestScenario {
+  gapArchetype: string;
+  stakes: string;
+  /** Needs a PM would reflexively assume behind the request; generated first so the root need goes beyond them. */
+  reflexiveNeeds: string[];
+  rootNeed: {
+    summary: string;
+    whoIsAffected: string;
+    desiredOutcome: string;
+    whyNow: string;
+  };
+  causalChain: string[];
+  requestedFeature: string;
+  /** What they say when simply asked why: true, but shallow. */
+  customerRationale: string;
+  /** What would still be broken if the PM shipped exactly the request. */
+  whyRequestFallsShort: string;
+  /** Why they'd still want the request even once the real need is understood. */
+  nearTermReason: string;
+  betterDirections: string[];
+  /** Ordered vague to specific. */
+  revealLadder: RevealClue[];
+  /** The customer's first words: a hello, then the request. */
+  openingLine: string;
 }
 
 export interface SessionMessage {

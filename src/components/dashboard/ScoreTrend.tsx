@@ -37,6 +37,7 @@ const BRAND_TEAL = "oklch(0.55 0.14 175)";
 const SCENARIO_LABELS: Record<Scenario, string> = {
   DISCOVERY: "Discovery",
   ESCALATION: "Escalation",
+  FEATURE_REQUEST: "Feature request",
 };
 
 export function ScoreTrend({ data: allData }: ScoreTrendProps) {

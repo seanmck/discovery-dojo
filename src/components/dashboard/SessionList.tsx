@@ -102,6 +102,14 @@ export function SessionList({ sessions }: SessionListProps) {
                       Escalation
                     </Badge>
                   )}
+                  {session.scenario === "FEATURE_REQUEST" && (
+                    <Badge
+                      variant="outline"
+                      className="border-sky-300 bg-sky-50 text-sky-800"
+                    >
+                      Feature request
+                    </Badge>
+                  )}
                   <Badge variant="outline">{session.difficulty}</Badge>
                   <Badge variant="outline">{session.mode}</Badge>
                 </div>

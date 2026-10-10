@@ -22,6 +22,12 @@ const STEPS: Record<Scenario, string[]> = {
     "Creating the customer",
     "Preparing the call",
   ],
+  FEATURE_REQUEST: [
+    "Finding the real need",
+    "Shaping their request",
+    "Building backstory",
+    "Preparing interview",
+  ],
 };
 
 const COPY: Record<Scenario, { working: string; ready: string; next: string; seconds: number }> = {
@@ -37,6 +43,13 @@ const COPY: Record<Scenario, { working: string; ready: string; next: string; sec
     ready: "Your brief is ready",
     next: "Opening your brief…",
     seconds: 55,
+  },
+  // The scenario (request, need, clue ladder) roughly doubles the persona.
+  FEATURE_REQUEST: {
+    working: "Setting up your interview",
+    ready: "Your customer is ready",
+    next: "Starting interview…",
+    seconds: 30,
   },
 };
 
@@ -183,6 +196,9 @@ export function SetupLoading({
         <span className="text-xs font-medium text-muted-foreground">Based on your context</span>
         <p className="line-clamp-2 text-sm leading-relaxed text-pretty">{contextSeed}</p>
         <div className="flex flex-wrap gap-1.5">
+          {scenario === "FEATURE_REQUEST" && (
+            <Chip dot="bg-primary">Feature request</Chip>
+          )}
           <Chip dot={diff.dot}>{diff.label}</Chip>
           <Chip dot="bg-muted-foreground">
             {timed ? `Timed · ${TIMED_DURATION_MINUTES} min` : "Untimed"}

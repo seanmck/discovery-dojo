@@ -30,9 +30,11 @@ No test framework is configured yet.
 
 ### Core Flow
 
-1. User creates session with context seed + difficulty → API generates AI persona via Claude
+1. User creates session with scenario + context seed + difficulty → API generates AI persona via Claude
 2. User conducts text interview → each message round-trips through Claude conversation prompt
 3. User ends session → Claude scores transcript across 6 technique dimensions plus depth → scorecard saved
+
+Three scenarios (`InterviewSession.scenario`): `DISCOVERY` (open problem-space interview), `ESCALATION` (a customer calls after an incident) and `FEATURE_REQUEST` (an existing customer opens by asking for a specific feature; the PM uncovers the need behind it, then writes a closing "reframe" of that need before the debrief).
 
 ### Key Directories
 
@@ -92,12 +94,19 @@ Interviews are untimed by default; users can opt into a timed 15-minute intervie
 
 ### Escalation Scenario
 
-`InterviewSession.scenario` is `DISCOVERY` (default) or `ESCALATION`: a customer calls after an incident, and the interviewer (PM, EM or AE) explains it and rebuilds trust.
+`InterviewSession.scenario` is `DISCOVERY` (default), `ESCALATION`, or `FEATURE_REQUEST` (below). In `ESCALATION`, a customer calls after an incident, and the interviewer (PM, EM or AE) explains it and rebuilds trust.
 
 - **Generation** (`src/lib/escalation/generate.ts`): two structured calls. First the incident, brief and a preliminary RCA from the seed (a product area like "Azure VM Scale Sets", or a specific incident) and role, stored in `InterviewSession.brief` (`EscalationBrief`). Then the customer, built from the incident, stored in `persona.escalation`: what they know (never the RCA), five hidden layers (business impact, trust breach, contradiction, personal stakes, real ask), and an opening line.
 - **Brief review**: the session page shows `BriefReview` while `SETUP`. The interviewer can edit the offers, don'ts and RCA findings (tagged `SHAREABLE`/`UNCONFIRMED`/`INTERNAL`), regenerate, or join. The brief stays available in the call (`BriefDrawer` in voice, a side panel in text).
 - **Temperature**: the persona opens every reply with `{T:n}` (1 calm to 5 furious). `TemperatureMarkerFilter` strips it from the stream before it's shown or voiced, and `Message.temperature` stores it. It's re-added to the conversation history so the persona keeps emitting it.
 - **Scoring** (`src/lib/scoring/escalation.ts`, same split as depth.ts: Claude judges, code does arithmetic): depth = the five layers, counted only when the interviewer drew them out (volunteered-and-ignored doesn't count). Five technique dimensions live in `dimensionEvidence` (the six discovery score columns are null). Claude also labels every claim about the cause against the RCA (`MATCHES`/`BEYOND`/`CONTRADICTS`/`DISCLOSES_INTERNAL`); a contradiction or overreach caps "explaining the cause" at 2, an internal disclosure at 3. Temperatures and claims are saved in `Scorecard.scenarioAssessment`.
+
+### Feature Request scenario
+
+- Persona carries `featureRequest` (`src/types/session.ts`): root need, causal chain, the request, why it falls short, a reveal ladder of clues, and the opening line (used as the greeting). Conversation and scoring prompts switch on `persona.featureRequest`, so DISCOVERY prompts are unchanged.
+- Generation (`buildFeatureRequestPersonaPrompt`) samples a gap archetype and stakes level in code to avoid clichés. `featureRequestPersonaSchema` property order is deliberate: structured output is generated in order, so need → request keeps the need from being invented to fit the request, and the ladder/opening line come after the story (placed earlier, the model stubbed them with "x"). `toFeatureRequestPersona` folds them back into `featureRequest`.
+- Structured output can't enforce non-empty strings; `generateFeatureRequestPersona` (`src/lib/claude/feature-request.ts`) regenerates incomplete personas (up to 3 attempts).
+- Scoring adds a `reframe` depth layer (the PM's closing statement, `InterviewSession.reframe`), counted in `scoreDepth` only when present.
 
 ### Provider Pattern
 

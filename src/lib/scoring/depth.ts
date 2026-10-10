@@ -8,6 +8,8 @@ export interface RawDepthJudgement {
   story: DepthLayer;
   hiddenNeeds: Array<DepthLayer & { need: string }>;
   contradiction: DepthLayer;
+  /** FEATURE_REQUEST only: whether the PM's closing statement captured the root need. */
+  reframe?: DepthLayer;
   explanation: string;
 }
 
@@ -30,7 +32,8 @@ function round1(n: number): number {
 
 /**
  * Converts the layers reached into a 1-5 depth score.
- * Points: the specific story, each hidden need, and surfacing a contradiction.
+ * Points: the specific story, each hidden need, surfacing a contradiction, and
+ * (feature-request interviews) a closing reframe that captured the root need.
  * Stated (surface) needs earn nothing — the persona volunteers those unprompted.
  */
 export function scoreDepth(
@@ -48,8 +51,9 @@ export function scoreDepth(
   const pointsReached =
     (judgement.story.reached ? 1 : 0) +
     hiddenNeedsReached +
-    (judgement.contradiction.reached ? 1 : 0);
-  const pointsMax = personaHiddenNeedCount + 2;
+    (judgement.contradiction.reached ? 1 : 0) +
+    (judgement.reframe?.reached ? 1 : 0);
+  const pointsMax = personaHiddenNeedCount + 2 + (judgement.reframe ? 1 : 0);
   const pointsTarget = Math.max(
     1,
     Math.round(pointsMax * expectedShareOfDepth(allottedMinutes !== null, mode))

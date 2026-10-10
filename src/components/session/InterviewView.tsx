@@ -9,6 +9,7 @@ import { useVoicePlayback } from "@/hooks/useVoicePlayback";
 import { TranscriptPanel } from "./TranscriptPanel";
 import { InterviewControls } from "./InterviewControls";
 import { TimeUpNotice, Timer } from "./Timer";
+import { ReframeDialog } from "./ReframeDialog";
 import { VoiceCallView } from "./voice-call/VoiceCallView";
 import type { CallPhase } from "./voice-call/call-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -16,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { getAvatarProvider } from "@/lib/providers/avatar";
 import type { AvatarProvider } from "@/lib/providers/types";
-import type { Mode, SessionMessage } from "@/types/session";
+import type { Mode, Scenario, SessionMessage } from "@/types/session";
 import type { EscalationBrief } from "@/types/escalation";
 import { BriefPanel } from "@/components/escalation/BriefPanel";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import { stripAudioTags } from "@/lib/audio-tags";
 
 interface InterviewViewProps {
   sessionId: string;
+  scenario: Scenario;
   /** ESCALATION: the interviewer's brief, available throughout the call. */
   brief?: EscalationBrief;
   difficulty: string;
@@ -49,6 +51,7 @@ interface InterviewViewProps {
 
 export function InterviewView({
   sessionId,
+  scenario,
   brief,
   difficulty,
   startedAt,
@@ -106,6 +109,7 @@ export function InterviewView({
 
   useEffect(() => {
     trackEvent("interview_started", {
+      scenario,
       mode,
       difficulty,
       timed: durationMinutes !== null,
@@ -323,6 +327,28 @@ export function InterviewView({
     await toggleMute();
   }, [isUnmuted, mode, startRecording, stopRecording, toggleMute]);
 
+  // Feature-request interviews end with the PM's reframe of the customer's
+  // need, which the scorer grades; stop listening while they write it.
+  const isFeatureRequest = scenario === "FEATURE_REQUEST";
+  const [reframeOpen, setReframeOpen] = useState(false);
+  const requestEnd = useCallback(async () => {
+    if (!isFeatureRequest) return endSession();
+    interruptResponse();
+    if (isUnmuted) await handleMicToggle();
+    setReframeOpen(true);
+  }, [endSession, handleMicToggle, interruptResponse, isFeatureRequest, isUnmuted]);
+  const reframeDialog = isFeatureRequest && (
+    <ReframeDialog
+      open={reframeOpen}
+      personaFirstName={personaName.split(" ")[0]}
+      onCancel={() => setReframeOpen(false)}
+      onSubmit={(reframe) => {
+        setReframeOpen(false);
+        void endSession(reframe);
+      }}
+    />
+  );
+
   // Typed questions barge in just like spoken ones.
   const handleSendText = useCallback(
     (text: string) => {
@@ -362,33 +388,36 @@ export function InterviewView({
                   : "idle";
 
     return (
-      <VoiceCallView
-        isVideo={isVideoMode}
-        difficulty={difficulty}
-        startedAt={startedAt}
-        durationMinutes={durationMinutes}
-        personaName={personaName}
-        personaOccupation={personaOccupation}
-        personaCompany={personaCompany}
-        personaImageUrl={personaImageUrl}
-        avatarStream={avatarStream}
-        phase={phase}
-        isUnmuted={isUnmuted}
-        // The avatar speaks whole messages, so caption with the full text.
-        personaCaption={stripAudioTags(
-          ttsCaption || (avatarSpeaking ? (latestAssistant?.content ?? "") : ""),
-        )}
-        interimTranscript={interimTranscript}
-        messages={messages}
-        interruptedIds={interruptedIds}
-        analyserNode={analyserNode}
-        error={visibleError}
-        isEnding={isEnding}
-        brief={brief}
-        onMicToggle={handleMicToggle}
-        onSendText={handleSendText}
-        onEndSession={endSession}
-      />
+      <>
+        <VoiceCallView
+          isVideo={isVideoMode}
+          difficulty={difficulty}
+          startedAt={startedAt}
+          durationMinutes={durationMinutes}
+          personaName={personaName}
+          personaOccupation={personaOccupation}
+          personaCompany={personaCompany}
+          personaImageUrl={personaImageUrl}
+          avatarStream={avatarStream}
+          phase={phase}
+          isUnmuted={isUnmuted}
+          // The avatar speaks whole messages, so caption with the full text.
+          personaCaption={stripAudioTags(
+            ttsCaption || (avatarSpeaking ? (latestAssistant?.content ?? "") : ""),
+          )}
+          interimTranscript={interimTranscript}
+          messages={messages}
+          interruptedIds={interruptedIds}
+          analyserNode={analyserNode}
+          error={visibleError}
+          isEnding={isEnding}
+          brief={brief}
+          onMicToggle={handleMicToggle}
+          onSendText={handleSendText}
+          onEndSession={requestEnd}
+        />
+        {reframeDialog}
+      </>
     );
   }
 
@@ -413,6 +442,7 @@ export function InterviewView({
               {personaOccupation} at {personaCompany}
             </p>
           </div>
+          {isFeatureRequest && <Badge>Feature request</Badge>}
           <Badge variant="outline">{difficulty}</Badge>
           <Badge variant="secondary">{mode}</Badge>
         </div>
@@ -491,11 +521,12 @@ export function InterviewView({
 
       <InterviewControls
         onSendMessage={sendMessage}
-        onEndSession={endSession}
+        onEndSession={requestEnd}
         isLoading={isLoading}
         isEnding={isEnding}
       />
       </div>
+      {reframeDialog}
     </div>
   );
 }
