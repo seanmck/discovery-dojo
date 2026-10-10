@@ -649,8 +649,8 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
     $("load-step").textContent = done ? "Your interviewee is ready" : steps[step];
     $("load-kicker").textContent = done ? "Ready" : "Setting up your interview";
     [...$("load-steps").children].forEach((el, i) => el.classList.toggle("on", done || i <= step));
-    $("ic-user").hidden = done;
-    $("ic-check").hidden = !done;
+    $("ic-user").toggleAttribute("hidden", done);
+    $("ic-check").toggleAttribute("hidden", !done);
     $("ring-core").style.transform = done ? `scale(${0.9 + 0.1 * back(prog(t, 11.55, 11.95))})` : `scale(${1 + 0.03 * Math.sin(real * 2.2)})`;
 
     // S3: portrait ring and redaction shimmer.
