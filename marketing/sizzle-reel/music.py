@@ -1,6 +1,6 @@
 """Synthesizes the reel's music bed (music.wav), timed to the scene cuts.
 
-96 BPM, so one bar is 2.5 s and every scene starts on a bar line.
+60 BPM (96 BPM slowed by STRETCH), so one bar is 4 s and every scene starts on a bar line.
   python3 music.py && ffmpeg -y -i music.wav -c:a libmp3lame -b:a 192k music.mp3
 Needs numpy.
 """
@@ -9,8 +9,11 @@ import wave
 import numpy as np
 
 SR = 48000
-DUR = 55.0
-BEAT = 60 / 96
+# Matches STRETCH in index.html: cue times below are story seconds, scaled by S().
+STRETCH = 1.6
+S = lambda x: x * STRETCH  # noqa: E731
+DUR = S(55.0)
+BEAT = S(60 / 96)  # 60 BPM at 1.6x; a bar still spans each scene step
 BAR = 4 * BEAT
 N = int(SR * DUR)
 t_all = np.arange(N) / SR
@@ -60,7 +63,7 @@ fx = np.zeros(N)
 n_bars = int(np.ceil(DUR / BAR))
 for b in range(n_bars):
     start = b * BAR
-    if start >= 50:
+    if start >= S(50):
         break
     chord = CHORDS[b % 4]
     # Pad: detuned soft saws, long attack, overlapping release.
@@ -75,7 +78,7 @@ for b in range(n_bars):
     sig *= env_adsr(n, 0.6, 0.9) * 0.026
     place(pad, start, sig)
 
-    if start >= 5:
+    if start >= S(5):
         # Bass: eighth-note pulse on the root.
         for k in range(8):
             nb = int(BEAT / 2 * SR)
@@ -91,14 +94,14 @@ for b in range(n_bars):
             f = 45 + 95 * np.exp(-tk * 30)
             ph = 2 * np.pi * np.cumsum(f) / SR
             place(kick, start + k * BEAT, np.sin(ph) * np.exp(-tk * 7) * 0.6)
-    if 12.5 <= start:
+    if S(12.5) <= start:
         # Off-beat hats.
         for k in range(4):
             nh = int(0.06 * SR)
             s = rng.standard_normal(nh)
             s = np.diff(s, prepend=0) * np.exp(-np.arange(nh) / SR * 70) * 0.07
             place(hats, start + k * BEAT + BEAT / 2, s)
-    if 17.5 <= start:
+    if S(17.5) <= start:
         # Arp: eighth notes up the chord, an octave higher.
         seq = [chord[0], chord[1], chord[2], chord[3], chord[2], chord[1], chord[2], chord[3]]
         for k, m in enumerate(seq):
@@ -109,7 +112,7 @@ for b in range(n_bars):
             place(arp, start + k * BEAT / 2, s)
 
 # Riser into the first downbeat, and a soft swell into the end card.
-for a, b_, amp in ((3.2, 5.0, 0.10), (47.9, 50.0, 0.08)):
+for a, b_, amp in ((S(3.2), S(5.0), 0.10), (S(47.9), S(50.0), 0.08)):
     n = int((b_ - a) * SR)
     s = rng.standard_normal(n) * np.linspace(0, 1, n) ** 2.5
     place(fx, a, lowpass(s, 2500) * amp * 6)
@@ -117,8 +120,8 @@ for a, b_, amp in ((3.2, 5.0, 0.10), (47.9, 50.0, 0.08)):
 # End card: impact and a held Am chord.
 nk = int(0.8 * SR)
 tk = np.arange(nk) / SR
-place(kick, 50.0, np.sin(2 * np.pi * np.cumsum(40 + 80 * np.exp(-tk * 25)) / SR) * np.exp(-tk * 4) * 1.0)
-n = int(5 * SR)
+place(kick, S(50.0), np.sin(2 * np.pi * np.cumsum(40 + 80 * np.exp(-tk * 25)) / SR) * np.exp(-tk * 4) * 1.0)
+n = int((DUR - S(50.0)) * SR)
 tt = np.arange(n) / SR
 end = np.zeros(n)
 for m in [45, 57, 60, 64, 69, 72]:
@@ -126,11 +129,11 @@ for m in [45, 57, 60, 64, 69, 72]:
         for h in range(1, 5):
             end += np.sin(2 * np.pi * hz(m + det) * h * tt) / (h * 1.8)
 end *= np.exp(-tt * 0.7) * env_adsr(n, 0.02, 0.5) * 0.02
-place(pad, 50.0, end)
+place(pad, S(50.0), end)
 
 # Duck pad and bass under the kick.
 duck = np.ones(N)
-for k in np.arange(5, 50, BEAT):
+for k in np.arange(S(5), S(50), BEAT):
     i = int(k * SR)
     nd = int(0.3 * SR)
     j = min(N, i + nd)

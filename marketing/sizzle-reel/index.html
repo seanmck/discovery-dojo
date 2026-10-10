@@ -250,7 +250,7 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
 <div class="room">
   <div class="room-head">
     <h1>Discovery Dojo sizzle reel</h1>
-    <span>55 seconds · 1920×1080</span>
+    <span id="runtime">1:28 · 1920×1080</span>
   </div>
 
   <div class="viewport" id="viewport">
@@ -483,14 +483,14 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
     </div>
 
     <button class="poster" id="poster" type="button" aria-label="Play the reel with sound">
-      <span class="pill"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Play reel · 0:55</span>
+      <span class="pill"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Play reel · <span id="poster-len">1:28</span></span>
     </button>
   </div>
 
   <div class="transport">
     <button type="button" id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" id="play-ic"><path d="M7 4.5v15l13-7.5z"/></svg></button>
-    <input class="scrub" id="scrub" type="range" min="0" max="55" step="0.01" value="0" aria-label="Position in reel">
-    <span class="clock" id="clock">0:00 / 0:55</span>
+    <input class="scrub" id="scrub" type="range" min="0" max="88" step="0.01" value="0" aria-label="Position in reel">
+    <span class="clock" id="clock">0:00 / 1:28</span>
     <button type="button" id="mute" aria-label="Mute music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="mute-ic"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
   </div>
   <nav class="chapters" id="chapters" aria-label="Chapters"></nav>
@@ -499,8 +499,11 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
 
 <script>
 (() => {
-  const DURATION = 55;
-  const POSTER_T = 52.6;
+  // Cues below are authored in "story seconds" (the reel's original 55 s cut).
+  // STRETCH slows the whole reel; ambient motion stays on real time.
+  const STRETCH = 1.6;
+  const DURATION = 55 * STRETCH;
+  const POSTER_T = 52.6 * STRETCH;
   const stage = document.getElementById("stage");
   const viewport = document.getElementById("viewport");
   const renderMode = location.hash === "#render";
@@ -564,7 +567,8 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
 
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-  function render(t) {
+  function render(real) {
+    const t = real / STRETCH;
     // Scenes: each fades in over the one before it.
     for (const sc of scenes) {
       const vis = t >= sc.s - 0.01 && t < sc.e + 0.4;
@@ -647,24 +651,24 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
     [...$("load-steps").children].forEach((el, i) => el.classList.toggle("on", done || i <= step));
     $("ic-user").hidden = done;
     $("ic-check").hidden = !done;
-    $("ring-core").style.transform = done ? `scale(${0.9 + 0.1 * back(prog(t, 11.55, 11.95))})` : `scale(${1 + 0.03 * Math.sin(t * 2.2)})`;
+    $("ring-core").style.transform = done ? `scale(${0.9 + 0.1 * back(prog(t, 11.55, 11.95))})` : `scale(${1 + 0.03 * Math.sin(real * 2.2)})`;
 
     // S3: portrait ring and redaction shimmer.
     $("p-ring").style.strokeDashoffset = 389.6 * (1 - easeInOut(prog(t, 13.0, 14.0)));
-    for (const b of stage.querySelectorAll("#s3 .bar")) b.style.backgroundPosition = `${(t * 60) % 300}% 0`;
+    for (const b of stage.querySelectorAll("#s3 .bar")) b.style.backgroundPosition = `${(real * 40) % 300}% 0`;
 
     // S5: timer, speaking state, rings, waveform.
-    $("timer").textContent = fmt(Math.max(0, 504 - Math.max(0, t - 27.5)));
+    $("timer").textContent = fmt(Math.max(0, 504 - Math.max(0, real - 27.5 * STRETCH)));
     const speaking = t >= 29.6 && t < 33.6;
     $("cstatus-text").textContent = t < 29.6 ? "Listening…" : speaking ? "Nadia is speaking" : "Your turn";
     $("cstatus").style.color = speaking ? "oklch(0.80 0.12 175)" : "oklch(0.75 0.01 200)";
     const amp = speaking ? 1 : 0;
-    const pulse = 0.5 + 0.5 * Math.sin(t * 4.2);
+    const pulse = 0.5 + 0.5 * Math.sin(real * 4.2);
     $("r1").style.transform = `scale(${1 + amp * (0.08 + 0.06 * pulse)})`;
     $("r2").style.transform = `scale(${1 + amp * (0.16 + 0.12 * pulse)})`;
     $("r1").style.opacity = $("r2").style.opacity = amp;
     [...$("wave").children].forEach((el, i) => {
-      const h = speaking ? 6 + 22 * Math.abs(Math.sin(t * 9 + i * 1.7) * Math.sin(t * 3.1 + i)) : 4;
+      const h = speaking ? 6 + 22 * Math.abs(Math.sin(real * 9 + i * 1.7) * Math.sin(real * 3.1 + i)) : 4;
       el.style.height = `${h}px`;
     });
     $("wave").style.display = speaking ? "flex" : "none";
@@ -716,8 +720,8 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
   const chapterBtns = chapters.map(([name, at]) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.innerHTML = `<b>${fmt(at)}</b>${name}`;
-    b.addEventListener("click", () => { seek(at + 0.01); if (!playing) play(); });
+    b.innerHTML = `<b>${fmt(at * STRETCH)}</b>${name}`;
+    b.addEventListener("click", () => { seek(at * STRETCH + 0.01); if (!playing) play(); });
     nav.appendChild(b);
     return b;
   });
@@ -730,7 +734,7 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
     $("scrub").value = current;
     $("clock").textContent = `${fmt(Math.min(current, DURATION))} / ${fmt(DURATION)}`;
     let idx = 0;
-    chapters.forEach(([, at], i) => { if (current >= at) idx = i; });
+    chapters.forEach(([, at], i) => { if (current >= at * STRETCH) idx = i; });
     chapterBtns.forEach((b, i) => b.setAttribute("aria-current", playing || current < POSTER_T - 0.01 ? String(i === idx) : "false"));
     $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
     $("play-ic").innerHTML = playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
@@ -770,6 +774,9 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
     if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); }
   });
 
+  $("scrub").max = DURATION;
+  $("runtime").textContent = `${fmt(DURATION)} · 1920×1080`;
+  $("poster-len").textContent = fmt(DURATION);
   fit(); render(current); syncChrome();
   window.__render = (t) => { render(t); };
   window.__duration = DURATION;
