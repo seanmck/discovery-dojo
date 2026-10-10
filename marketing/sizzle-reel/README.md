@@ -18,7 +18,7 @@ Every cut lands on a bar line of the 60 BPM music bed (one bar = 4 s).
 | 0:08 | 01 · Set up | The context seed types itself in; a cursor picks Realistic, Voice and Timed (15 min), then Start interview. The setup loader runs through its four steps to "Your interviewee is ready". |
 | 0:20 | 01 · Set up | "Every customer is holding something back." Nadia's portrait and persona file: her job, her recent story, then three hidden needs and a contradiction shown redacted. |
 | 0:28 | 02 · Interview | "Customers answer the question you asked." A leading question gets polite agreement. A story question gets Saturday's 2:40am page, with three threads highlighted. |
-| 0:44 | 02 · Interview | "Type your questions, or ask them out loud." The voice call with Nadia speaking, live captions and the 15-minute clock. The cursor ends the call. |
+| 0:44 | 02 · Interview | "Type your questions, or ask them out loud." The voice call: Nadia speaks, her live captions appear word by word, and the 15-minute clock runs. |
 | 0:56 | 03 · Debrief | "See how far you got." The overall score counts up to 3.9 (depth 4.0, technique 3.8), the depth checklist shows 3 of 4 layers, and the six technique bars fill. |
 | 1:08 | 03 · Debrief | "And what to ask next time." The missed "We manage." moment, the coaching note, and a better question. |
 | 1:20 | End card | Logo, "Discovery Dojo", "Practice the interview before the one that counts.", Start practicing. |

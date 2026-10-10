@@ -358,13 +358,13 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
           <div class="qcard card" data-in="18.3" data-fx="up" data-dim="21.7">
             <div class="qlabel bad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>A leading question</div>
             <div class="q" data-type="18.55,19.65">“Would you use a tool that makes incidents less stressful?”</div>
-            <div class="a" data-type="20.0,20.8">“Yeah, probably. Incidents are stressful.”</div>
+            <div class="a" data-type="20.0,20.8" data-words>“Yeah, probably. Incidents are stressful.”</div>
             <div class="qfoot" data-in="21.0" data-fx="fade">Polite agreement. Nothing you can build on.</div>
           </div>
           <div class="qcard card" data-in="21.3" data-fx="up">
             <div class="qlabel good"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>A question about a real moment</div>
             <div class="q" data-type="21.6,22.6">“Walk me through the last time you got paged.”</div>
-            <div class="a" data-type="22.9,25.4">“Saturday, 2:40am. Checkout latency. I spent <span class="hl" data-on="25.6">forty minutes in dashboards</span> before I found <span class="hl" data-on="25.9">another team's config push</span>. And the whole time, forty people in the incident channel are <span class="hl" data-on="26.2">watching me type</span>.”</div>
+            <div class="a" data-type="22.9,25.4" data-words>“Saturday, 2:40am. Checkout latency. I spent <span class="hl" data-on="25.6">forty minutes in dashboards</span> before I found <span class="hl" data-on="25.9">another team's config push</span>. And the whole time, forty people in the incident channel are <span class="hl" data-on="26.2">watching me type</span>.”</div>
             <div class="qfoot" data-in="26.4" data-fx="fade">A real moment, with three threads to pull on.</div>
           </div>
         </div>
@@ -397,7 +397,7 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
             <div class="crole">Staff Site Reliability Engineer · Kestrel Pay</div>
             <div class="cstatus" id="cstatus"><span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="cstatus-text">Listening…</span></div>
             <div class="caption you" id="cap-you" data-in="28.4" data-out="29.5" data-fx="fade"><b>You</b>How did that feel, in the moment?</div>
-            <div class="caption" id="cap-her" data-in="29.6" data-fx="fade"><b>Nadia</b><span data-type="29.75,33.4">Lonely, honestly. Forty people in the incident channel watching me type, and I'm supposed to be the one who knows.</span></div>
+            <div class="caption" id="cap-her" data-in="29.6" data-fx="fade"><b>Nadia</b><span data-type="29.75,33.4" data-words>Lonely, honestly. Forty people in the incident channel watching me type, and I'm supposed to be the one who knows.</span></div>
           </div>
           <div class="dock">
             <div class="b cc">CC</div>
@@ -527,12 +527,14 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
   const words = [...stage.querySelectorAll("[data-w]")].map((el) => ({ el, a: +el.dataset.w }));
 
   // Typewriter: keep the full text laid out (the rest hidden) so nothing reflows.
+  // data-words reveals whole words with no caret, for things Nadia says.
   const typers = [...stage.querySelectorAll("[data-type]")].map((el) => {
     const [a, b] = el.dataset.type.split(",").map(Number);
     const segs = [...el.childNodes].map((n) => n.nodeType === 3
       ? { text: n.textContent, cls: null }
       : { text: n.textContent, cls: n.className, on: n.dataset.on ? +n.dataset.on : null });
-    return { el, a, b, segs, total: segs.reduce((s, x) => s + x.text.length, 0), last: "" };
+    const full = segs.map((x) => x.text).join("");
+    return { el, a, b, segs, full, total: full.length, words: "words" in el.dataset, last: "" };
   });
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const hlStyle = (cls, on, t) => {
@@ -555,7 +557,6 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
   // Cursor path: [time it arrives, element id or [x, y]], click = true to tap.
   const cursorPath = [
     { show: 7.55, hide: 9.85, keys: [[7.55, [1640, 1010]], [8.05, "d-realistic", true], [8.55, "m-voice", true], [9.0, "timed", true], [9.45, "start", true]] },
-    { show: 33.5, hide: 34.85, keys: [[33.5, [1620, 700]], [34.25, "end", true]] },
   ];
   let scale = 1;
   const centerOf = (target) => {
@@ -605,6 +606,7 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
     for (const ty of typers) {
       const p = prog(t, ty.a, ty.b);
       let n = Math.round(ty.total * p);
+      if (ty.words && n < ty.total) n = Math.max(0, ty.full.lastIndexOf(" ", n));
       let html = "", rest = "";
       for (const sg of ty.segs) {
         const vis = sg.text.slice(0, Math.max(0, n));
@@ -615,7 +617,7 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
         if (vis) html += open + esc(vis) + close;
         if (hid) rest += (sg.cls ? `<span class="${sg.cls}">` : "") + esc(hid) + close;
       }
-      const caret = p > 0 && p < 1 ? '<span class="caret"></span>' : "";
+      const caret = !ty.words && p > 0 && p < 1 ? '<span class="caret"></span>' : "";
       const out = html + caret + (rest ? `<span class="ghost">${rest}</span>` : "");
       if (out !== ty.last) { ty.el.innerHTML = out; ty.last = out; }
     }
@@ -672,7 +674,6 @@ body.render .viewport { width: 1920px; height: 1080px; border-radius: 0; box-sha
       el.style.height = `${h}px`;
     });
     $("wave").style.display = speaking ? "flex" : "none";
-    $("end").style.transform = `scale(${1 - 0.06 * Math.sin(Math.PI * prog(t, 34.25, 34.5))})`;
 
     // Cursor.
     const cur = $("cursor"), rip = $("ripple");
