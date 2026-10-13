@@ -1,8 +1,19 @@
 import type { SpeechToTextProvider } from "../types";
 import { StubSTTProvider } from "./stub";
+import { DeepgramSTTProvider } from "./deepgram";
 
-export function getSTTProvider(): SpeechToTextProvider {
-  // Future: check env var for real provider
-  // if (process.env.NEXT_PUBLIC_STT_PROVIDER === "deepgram") { ... }
-  return new StubSTTProvider();
+let singleton: SpeechToTextProvider | null = null;
+
+export function getSTTProvider(provider?: string): SpeechToTextProvider {
+  if (singleton) return singleton;
+
+  const selected = provider || process.env.NEXT_PUBLIC_STT_PROVIDER;
+  if (selected === "deepgram") {
+    singleton = new DeepgramSTTProvider();
+  } else {
+    singleton = new StubSTTProvider();
+  }
+
+  return singleton;
 }
+

@@ -2,6 +2,7 @@ export interface STTCallbacks {
   onFinalResult: (text: string) => void;
   onInterimResult?: (text: string) => void;
   onSpeechStart?: () => void;
+  onUtteranceEnd?: () => void;
   onError?: (error: string) => void;
   onUnexpectedEnd?: () => void;
 }

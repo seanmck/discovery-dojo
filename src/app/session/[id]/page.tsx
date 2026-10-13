@@ -121,6 +121,7 @@ export default async function SessionPage({ params }: Props) {
       personaVoiceId={
         useElevenLabs ? persona.elevenLabsVoiceId : persona.voiceId
       }
+      sttProvider={process.env.STT_PROVIDER}
       ttsProvider={process.env.TTS_PROVIDER}
       // TTS_VOICE and voiceInstructions are OpenAI-specific; ElevenLabs falls
       // back to ELEVENLABS_DEFAULT_VOICE_ID server-side.

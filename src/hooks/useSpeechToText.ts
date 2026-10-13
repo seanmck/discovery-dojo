@@ -12,6 +12,7 @@ interface UseSpeechToTextOptions {
   /** How long to wait after the last final result before flushing (ms). */
   silenceTimeoutMs?: number;
   onSpeechStart?: () => void;
+  sttProvider?: string;
 }
 
 interface UseSpeechToTextReturn {
@@ -28,6 +29,7 @@ export function useSpeechToText({
   onUtterance,
   silenceTimeoutMs = DEFAULT_SILENCE_TIMEOUT_MS,
   onSpeechStart,
+  sttProvider,
 }: UseSpeechToTextOptions): UseSpeechToTextReturn {
   const [isUnmuted, setIsUnmuted] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -49,7 +51,7 @@ export function useSpeechToText({
 
   // Lazy-init provider
   if (!providerRef.current) {
-    providerRef.current = getSTTProvider();
+    providerRef.current = getSTTProvider(sttProvider);
   }
   const isSupported = providerRef.current.isSupported();
 
@@ -109,6 +111,9 @@ export function useSpeechToText({
           },
           onInterimResult: (text: string) => {
             setInterimTranscript(text);
+          },
+          onUtteranceEnd: () => {
+            flushBuffer();
           },
           onError: (err: string) => {
             setError(err);

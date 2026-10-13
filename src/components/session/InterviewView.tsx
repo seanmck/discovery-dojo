@@ -41,6 +41,7 @@ interface InterviewViewProps {
   personaOccupation: string;
   personaCompany: string;
   personaVoiceId?: string;
+  sttProvider?: string;
   ttsProvider?: string;
   ttsVoice?: string;
   /** Replies' voice streams in with their text (ElevenLabs, audio mode). */
@@ -62,6 +63,7 @@ export function InterviewView({
   personaOccupation,
   personaCompany,
   personaVoiceId,
+  sttProvider,
   ttsProvider,
   ttsVoice,
   ttsStreaming,
@@ -220,6 +222,7 @@ export function InterviewView({
   } = useSpeechToText({
     onUtterance: handleUtterance,
     onSpeechStart: handleInterruption,
+    sttProvider,
   });
 
   const {
