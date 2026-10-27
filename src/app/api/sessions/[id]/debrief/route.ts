@@ -115,7 +115,7 @@ export async function POST(
     }
 
     // Claude judges technique and which depth layers were reached; the depth
-    // score, technique ceiling and overall score are computed here.
+    // score and overall score are computed here.
     const { system, user } = buildScoringPrompt(
       persona,
       transcript,

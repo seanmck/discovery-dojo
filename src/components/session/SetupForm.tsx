@@ -98,15 +98,15 @@ const baseModes: { value: Mode; label: string; description: string }[] = [
 const timingDescriptions: Record<Scenario, { untimed: string; timed: string }> = {
   DISCOVERY: {
     untimed: "Take your time. Scored on how deep you get.",
-    timed: "A real-world challenge. Only depth reached in time counts.",
+    timed: "Aim for one concrete story and one underlying need, not the whole backstory.",
   },
   ESCALATION: {
     untimed: "Take the call at your own pace.",
-    timed: "They have fifteen minutes and mean it.",
+    timed: "Explore two meaningful layers of the customer's situation in fifteen minutes.",
   },
   FEATURE_REQUEST: {
     untimed: "Take your time. Scored on how deep you get.",
-    timed: "A real-world challenge. Only depth reached in time counts.",
+    timed: "Explore a concrete story and the need behind the request, not the whole backstory.",
   },
 };
 

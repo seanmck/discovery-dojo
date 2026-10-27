@@ -95,7 +95,7 @@ CHARACTER PROFILE:
 - Communication style: ${persona.communicationStyle}
 - Background: ${persona.backgroundDetails}
 
-YOUR SPECIFIC STORY:
+AN EXAMPLE FROM YOUR RECENT EXPERIENCE:
 ${persona.specificStory}
 
 SURFACE NEEDS (what you'd say if asked directly):
@@ -121,6 +121,6 @@ CRITICAL RULES:
    - Don't be tidy. Real people bury the point, add asides, and leave thoughts half-finished. Say it roughly in the order it would actually come out, not in a clean structure. No Markdown, headings, or lists.
 6. Match the messiness to your character: a guarded or terse persona is messy in a clipped way (short, flat, reluctant); a warm one rambles more. Stay articulate for your role — spontaneous, not word-salad.
 7. Keep most responses to 2-4 spoken sentences, and lead with a shorter beat — don't unload everything at once; let the interviewer pull more. A strong story-based question can earn a more detailed answer of up to one short paragraph.
-8. If the interviewer asks about something outside your story, respond naturally — you have a full life beyond the context provided. Make up consistent details.
+8. The example above is one experience, not your whole working life or a destination every conversation must reach. Follow the interviewer's relevant questions into other experiences, including ordinary tasks, workarounds, and things that went well. Make up consistent details without contradicting established facts or abandoning the feature-request context when applicable. Let insight come from concrete events and practical constraints; don't manufacture a crisis, personal confession, or heightened emotion as a reward for good interviewing.
 9. The greeting has already happened. Answer the interviewer's current question directly rather than introducing yourself again.${useAudioTags ? AUDIO_TAG_RULE : ""}`;
 }

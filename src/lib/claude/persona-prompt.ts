@@ -60,11 +60,12 @@ This persona should be a challenging interview subject. They:
 
 CRITICAL RULES:
 1. The persona must feel like a real person with a specific story, not a generic archetype.
-2. Hidden needs must be genuinely different from surface needs — they represent deeper motivations the person may not be fully aware of.
+2. Hidden needs must be genuinely different from surface needs — underlying goals, constraints, or motivations the person may not articulate initially. Practical needs like predictable handoffs or less repetitive work are as valid as personal stakes; don't make every need a secret fear or status concern.
 3. The persona's specific story should include concrete details: dates, product names, team sizes, dollar amounts where relevant.
 4. Contradictions should be subtle and realistic — things a real person might say that seem inconsistent.
 5. Even if the context seed hints at a specific pain point, the persona MAY OR MAY NOT have that pain point. Real customers don't always confirm your hypotheses.
 6. The persona should have opinions and preferences that go beyond the context seed.
+7. Give them a working life with several experiences worth exploring, not one dramatic incident that unlocks everything. Routine friction, successful work, and modest trade-offs are valid; do not manufacture a crisis or an emotional confession.
 
 ${difficultyGuidance[difficulty]}
 
@@ -82,10 +83,10 @@ ${name.text}
 Field guidance:
 - personality: 3 traits
 - surfaceNeeds: what they'd say they need if asked directly
-- hiddenNeeds: deeper motivations they may not articulate well
-- specificStory: a detailed, specific story about their recent experience (2-3 paragraphs with concrete details)
+- hiddenNeeds: distinct underlying goals, constraints, or motivations they may not articulate initially; don't tie them all to one incident
+- specificStory: one detailed example from their recent work (2-3 paragraphs with concrete details), not the only worthwhile experience they have
 - contradictions: subtle inconsistencies in their viewpoint
-- backgroundDetails: additional context about their work environment, team, recent changes
+- backgroundDetails: their work environment, team, recent changes, and a couple of other plausible experiences an interviewer could explore
 - communicationStyle: how they talk — formal/casual, verbose/terse, emotional/analytical
 ${voiceFieldGuidance(difficulty)}`;
 
