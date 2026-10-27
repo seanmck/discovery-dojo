@@ -14,12 +14,21 @@ export interface RawDepthJudgement {
 }
 
 /**
- * Share of the persona's full depth a skilled interviewer should reach. A timed
- * interview only credits depth reached before the deadline; typing is slower
- * than speaking, so timed text interviews are held to a lower bar.
+ * Practice target, not a checklist of the entire persona. Budget roughly six
+ * minutes per spoken layer and 7.5 per typed layer: a 15-minute interview aims
+ * for two substantive findings. Ending early does not lower the allotted target.
  */
-export function expectedShareOfDepth(timed: boolean, mode: Mode): number {
-  return timed && mode === "TEXT" ? 0.6 : 0.8;
+export function expectedDepthTarget(
+  pointsMax: number,
+  allottedMinutes: number | null,
+  mode: Mode,
+): number {
+  const fullTarget = Math.max(1, Math.round(pointsMax * 0.8));
+  if (allottedMinutes === null) return fullTarget;
+
+  const minutesPerLayer = mode === "TEXT" ? 7.5 : 6;
+  const timedTarget = Math.max(1, Math.floor(allottedMinutes / minutesPerLayer));
+  return Math.min(fullTarget, timedTarget);
 }
 
 function clampScore(score: number): number {
@@ -32,7 +41,7 @@ function round1(n: number): number {
 
 /**
  * Converts the layers reached into a 1-5 depth score.
- * Points: the specific story, each hidden need, surfacing a contradiction, and
+ * Points: a relevant concrete story, each distinct underlying need, a contradiction, and
  * (feature-request interviews) a closing reframe that captured the root need.
  * Stated (surface) needs earn nothing — the persona volunteers those unprompted.
  */
@@ -43,9 +52,13 @@ export function scoreDepth(
   mode: Mode,
   secondsUsed: number
 ): DepthAssessment {
-  // The model is asked for one entry per hidden need; never trust it for more.
+  // Unplanned needs count, but duplicates cannot expand the persona-sized budget.
   const hiddenNeedsReached = Math.min(
-    judgement.hiddenNeeds.filter((n) => n.reached).length,
+    new Set(
+      judgement.hiddenNeeds
+        .filter((n) => n.reached && n.need.trim().length > 0)
+        .map((n) => n.need.trim().toLowerCase())
+    ).size,
     personaHiddenNeedCount
   );
   const pointsReached =
@@ -54,10 +67,7 @@ export function scoreDepth(
     (judgement.contradiction.reached ? 1 : 0) +
     (judgement.reframe?.reached ? 1 : 0);
   const pointsMax = personaHiddenNeedCount + 2 + (judgement.reframe ? 1 : 0);
-  const pointsTarget = Math.max(
-    1,
-    Math.round(pointsMax * expectedShareOfDepth(allottedMinutes !== null, mode))
-  );
+  const pointsTarget = expectedDepthTarget(pointsMax, allottedMinutes, mode);
   const score = round1(1 + 4 * Math.min(1, pointsReached / pointsTarget));
 
   return {
@@ -68,14 +78,14 @@ export function scoreDepth(
     pointsMax,
     allottedMinutes,
     secondsUsed: Math.max(0, Math.round(secondsUsed)),
-    techniqueCeiling: Math.min(5, Math.floor(score) + 1),
+    techniqueCeiling: 5,
   };
 }
 
 /**
- * Caps each technique dimension at the depth ceiling — good technique can only
- * be shown in a conversation that went somewhere — and derives the overall
- * score as half depth, half technique.
+ * Scores technique independently of depth, then derives the overall score as
+ * half depth, half technique. Depth already contributes directly to the overall
+ * score; capping technique too would penalize the same missed layers twice.
  */
 export function applyDepthToScores<
   T extends { overallScore: number; dimensions: Dimensions },
@@ -83,15 +93,7 @@ export function applyDepthToScores<
   const dimensions = { ...result.dimensions };
   for (const key of Object.keys(dimensions) as Array<keyof Dimensions>) {
     const dim = dimensions[key];
-    const score = clampScore(dim.score);
-    dimensions[key] =
-      score > depth.techniqueCeiling
-        ? {
-            ...dim,
-            score: depth.techniqueCeiling,
-            explanation: `${dim.explanation} (Capped at ${depth.techniqueCeiling}: the interview didn't get deep enough to fully demonstrate this skill.)`,
-          }
-        : { ...dim, score };
+    dimensions[key] = { ...dim, score: clampScore(dim.score) };
   }
 
   const scores = Object.values(dimensions).map((d) => d.score);

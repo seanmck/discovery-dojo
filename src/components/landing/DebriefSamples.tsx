@@ -4,10 +4,10 @@ import type { DepthAssessment, HighlightedMoment } from "@/types/scoring";
 
 // Sample debrief for the interview shown in VoiceCallPreview, rendered with the
 // real debrief components so the landing page stays in step with the app.
-// Numbers follow scoreDepth(): 3 of 5 layers, target 4 for a timed voice call.
+// Numbers follow scoreDepth(): 3 of 5 layers, target 2 for a 15-minute call.
 
 const depth: DepthAssessment = {
-  score: 4,
+  score: 5,
   story: {
     reached: true,
     evidence:
@@ -41,7 +41,7 @@ const depth: DepthAssessment = {
   explanation:
     "You got the story and two of three hidden needs by asking how the page felt, not just what broke.",
   pointsReached: 3,
-  pointsTarget: 4,
+  pointsTarget: 2,
   pointsMax: 5,
   allottedMinutes: 15,
   secondsUsed: 852,

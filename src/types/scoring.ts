@@ -25,6 +25,7 @@ export interface DepthAssessment {
   /** 1-5: depth reached within the time budget, relative to what that budget allows. */
   score: number;
   story: DepthLayer;
+  /** Known persona needs plus distinct additional needs elicited in the conversation. */
   hiddenNeeds: Array<DepthLayer & { need: string }>;
   contradiction: DepthLayer;
   /** FEATURE_REQUEST only: whether the PM's closing statement captured the root need. */
@@ -36,7 +37,7 @@ export interface DepthAssessment {
   /** Null when the interview was untimed. */
   allottedMinutes: number | null;
   secondsUsed: number;
-  /** Highest score any technique dimension may receive at this depth. */
+  /** Legacy depth cap; new scorecards use 5 so technique is assessed independently. */
   techniqueCeiling: number;
 }
 
@@ -75,6 +76,7 @@ export interface EscalationDepthAssessment {
   pointsMax: number;
   allottedMinutes: number | null;
   secondsUsed: number;
+  /** Legacy depth cap; new scorecards use 5 so technique is assessed independently. */
   techniqueCeiling: number;
 }
 

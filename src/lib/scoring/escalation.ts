@@ -9,7 +9,7 @@ import type {
   EscalationDepthAssessment,
   EscalationDimensions,
 } from "@/types/scoring";
-import { expectedShareOfDepth } from "./depth";
+import { expectedDepthTarget } from "./depth";
 
 /** Layers as judged by the scoring model, before any arithmetic. */
 export interface RawEscalationDepthJudgement {
@@ -26,8 +26,8 @@ function round1(n: number): number {
 }
 
 /**
- * Converts the layers reached into a 1-5 depth score, with the same target
- * share as discovery: reaching 4 of the 5 layers in an untimed call is a 5.
+ * Converts the layers reached into a 1-5 depth score, using the same time-based
+ * practice target as discovery.
  */
 export function scoreEscalationDepth(
   judgement: RawEscalationDepthJudgement,
@@ -41,10 +41,7 @@ export function scoreEscalationDepth(
   }));
   const pointsReached = layers.filter((layer) => layer.reached).length;
   const pointsMax = layers.length;
-  const pointsTarget = Math.max(
-    1,
-    Math.round(pointsMax * expectedShareOfDepth(allottedMinutes !== null, mode)),
-  );
+  const pointsTarget = expectedDepthTarget(pointsMax, allottedMinutes, mode);
   const score = round1(1 + 4 * Math.min(1, pointsReached / pointsTarget));
 
   return {
@@ -56,7 +53,7 @@ export function scoreEscalationDepth(
     pointsMax,
     allottedMinutes,
     secondsUsed: Math.max(0, Math.round(secondsUsed)),
-    techniqueCeiling: Math.min(5, Math.floor(score) + 1),
+    techniqueCeiling: 5,
   };
 }
 
@@ -93,9 +90,8 @@ function describeCap(claims: CauseClaim[], ceiling: number): string {
 }
 
 /**
- * Applies the depth ceiling to every dimension and the RCA ceiling to
- * explaining the cause, then derives the overall score as half depth, half
- * technique.
+ * Scores technique independently of depth, retaining the RCA ceiling for
+ * explaining the cause. The overall score is half depth, half technique.
  */
 export function applyEscalationScores(
   dimensions: EscalationDimensions,
@@ -111,10 +107,6 @@ export function applyEscalationScores(
     if (key === "explainingTheCause" && score > rcaCeiling) {
       score = rcaCeiling;
       explanation += ` (Capped at ${rcaCeiling}: ${describeCap(claims, rcaCeiling)}.)`;
-    }
-    if (score > depth.techniqueCeiling) {
-      score = depth.techniqueCeiling;
-      explanation += ` (Capped at ${depth.techniqueCeiling}: the call didn't get deep enough to fully demonstrate this skill.)`;
     }
     result[key] = { ...dim, score, explanation };
   }

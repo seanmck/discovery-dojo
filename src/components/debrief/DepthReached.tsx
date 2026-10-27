@@ -71,14 +71,14 @@ export function DepthReached({ depth }: DepthReachedProps) {
           <div>
             <CardTitle className="text-base">Depth Reached</CardTitle>
             <CardDescription>
-              {depth.pointsReached} of {depth.pointsTarget} layers expected
+              {depth.pointsReached} layers reached · target {depth.pointsTarget}
               {depth.allottedMinutes === null
                 ? ` · untimed, took ${formatElapsed(depth.secondsUsed)}`
                 : ` in ${depth.allottedMinutes} minutes · used ${formatElapsed(depth.secondsUsed)}`}
               {unusedSeconds >= 60 && (
                 <span className="text-orange-500">
                   {" "}
-                  ({formatElapsed(unusedSeconds)} left unused)
+                  ({formatElapsed(unusedSeconds)} remaining)
                 </span>
               )}
             </CardDescription>
@@ -94,6 +94,13 @@ export function DepthReached({ depth }: DepthReachedProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm">{depth.explanation}</p>
+        {depth.allottedMinutes !== null && (
+          <p className="text-sm text-muted-foreground">
+            Your target reflects the time allotted, not every layer in the
+            customer&apos;s backstory. Further layers are opportunities for
+            practice, not a checklist you had to finish.
+          </p>
+        )}
         <ol className="space-y-3">
           {"layers" in depth ? (
             depth.layers.map((layer) => (
@@ -107,7 +114,7 @@ export function DepthReached({ depth }: DepthReachedProps) {
             <>
               <Layer label="Their specific story" layer={depth.story} />
               {depth.hiddenNeeds.map((n, i) => (
-                <Layer key={i} label={`Hidden need: ${n.need}`} layer={n} />
+                <Layer key={i} label={`Underlying need: ${n.need}`} layer={n} />
               ))}
               <Layer label="A contradiction in their view" layer={depth.contradiction} />
               {depth.reframe && (
