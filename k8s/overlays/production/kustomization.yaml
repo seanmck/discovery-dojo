@@ -13,6 +13,15 @@ patches:
   - path: certificate-patch.yaml
   - path: http-route-patch.yaml
   - path: secret-provider-class-patch.yaml
+  - target:
+      kind: PodDisruptionBudget
+      name: discovery-dojo
+    patch: |-
+      - op: remove
+        path: /spec/minAvailable
+      - op: add
+        path: /spec/maxUnavailable
+        value: 1
 replacements:
   - source:
       kind: ConfigMap
